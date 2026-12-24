@@ -105,18 +105,18 @@ class Player {
     if (this.held) this.carry(dt);
   }
   faroStep(dt) {
-    const F = this.faro, W = .085, LEN = 170, CH = .6, DUR = .95, R0 = 1.25; F.t += dt; this.beaming = true;
+    const F = this.faro, W = .085, LEN = World.aperto ? 110 : 270, CH = .6, DUR = .95, R0 = 1.25; F.t += dt; this.beaming = true;
     if (!F.fired) { // carica: la luce converge nella lente
       const o = this.center().addScaledVector(this.fwd(), 1.1).add(V(0, .1, 0)), d = this.aimDir(o), k = clamp(F.t / CH); this.turn(d); Cam.kick = -k * .55; G.shake(.1 + k * .22); G.dark = k; if (!this.ground && this.mode === 'norm') this.vel.y = Math.max(this.vel.y, -2);
       for (let i = 0; i < 5; i++) { const q = randDir().multiplyScalar(rand(2, 5)); FX.glow.emit(o.clone().add(q), q.clone().multiplyScalar(-4.5), .22, .1 + k * .22, pick([0xff3020, 0xff9050])); }
       FX.sprite(o, .8 + k * 3, 0xff3020, .05, 'glow'); F.ring = (F.ring || 0) - dt; if (F.ring <= 0) { F.ring = .16; FX.arc(o, G.camera.quaternion, 3.6 - k, 0xff5030, .2, true, -2.6); }
       if (F.t < CH) return; F.fired = true; F.t = 0; F.o = o; F.d = d; F.hit = new Set(); F.front = 0;
-      F.blocks = []; World.blocks.forEach((b, i) => { if (!b.on) return; const v = b.p.clone().sub(o), t = v.dot(d); if (t > 0 && v.addScaledVector(d, -t).length() < R0 + t * W + .9) F.blocks.push([t, i]); }); F.blocks.sort((x, y) => x[0] - y[0]); F.fx = Math.min(1, 80 / (F.blocks.length || 1));
+      F.blocks = World.aperto ? Esplora.cono(o, d, R0, W, LEN) : []; if (!World.aperto) World.blocks.forEach((b, i) => { if (!b.on) return; const v = b.p.clone().sub(o), t = v.dot(d); if (t > 0 && v.addScaledVector(d, -t).length() < R0 + t * W + .9) F.blocks.push([t, i]); }); F.blocks.sort((x, y) => x[0] - y[0]); F.fx = Math.min(1, 80 / (F.blocks.length || 1));
       if (['wall', 'hang', 'ride'].includes(this.mode)) this.mode = 'norm'; this.vel.copy(d).multiplyScalar(-21); this.vel.y = Math.max(5, this.vel.y * .5); this.lunge = .26; this.inv = Math.max(this.inv, .5); // rinculo
       Snd.play('faroFire'); G.stop(.13); G.slow(.4, .4); G.shake(1.6); Cam.kick = 1; UI.flash();
       FX.sprite(o, 11, 0xff5030, .3); FX.sprite(o, 16, 0xff3020, .4, 'glow'); FX.burst(o, 70, 0xff6030, 26, { size: .28, life: .8, dir: d, grav: 6 }); for (let i = 0; i < 14; i++) FX.puff(this.pos.clone().addScaledVector(d, -1.5).addScaledVector(V(d.z, 0, -d.x), rand(-3, 3)).setY(this.pos.y), 1, 0xe8d8c0, 9, .8); FX.ground(this.pos, 1, 0xff6040, .5, 9);
       const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), d); for (let i = 0; i < 8; i++) { const t = 4 + i * i * 1.7; G.after(t / 320, () => FX.arc(o.clone().addScaledVector(d, t), q, R0 + t * W, i % 2 ? 0xffc0a0 : 0xff4030, .5, true, 3.5 + t * .07)); }
-      this.scorch(o, d, R0, W, LEN);
+      if (!World.aperto) this.scorch(o, d, R0, W, LEN);
     }
     F.front = Math.min(LEN, F.front + 340 * dt); const { o, d } = F, L = F.front, env = F.t < .05 ? F.t / .05 * 1.35 : lerp(1.35, 1, clamp((F.t - .05) / .1)) * (1 - smooth(.55, DUR, F.t)), q = new THREE.Quaternion().setFromUnitVectors(UP, d);
     for (const [m, k] of [[this.beamA, 1], [this.beamB, .55]]) { m.visible = env > .01; m.position.copy(o); m.quaternion.copy(q); const u = m.material.uniforms, j = k * env * (1 + Math.sin(G.time * 70) * .06); u.r0.value = R0 * j; u.r1.value = (R0 + L * W) * j; u.len.value = L; }
@@ -127,7 +127,7 @@ class Player {
   }
   scorch(o, d, R0, W, LEN) { // solco incandescente dove il raggio tocca il suolo
     const f = V(d.x, 0, d.z), h = f.length(); if (h < .05) return; f.divideScalar(h); const x = V(f.z, 0, -f.x), P = [], I = []; let n = 0;
-    for (let t = 1; t < LEN; t += 1.5) { const r = R0 + t * W, y = o.y + d.y * t; if (Math.abs(y) >= r) continue; const w = Math.sqrt(r * r - y * y) * rand(.82, 1.05), c = o.clone().addScaledVector(d, t); if (Math.hypot(c.x, c.z) > 160) break; P.push(c.x + x.x * w, 0, c.z + x.z * w, c.x - x.x * w, 0, c.z - x.z * w); if (n) { const a = n * 2; I.push(a - 2, a - 1, a, a - 1, a + 1, a); } n++; } if (n < 2) return;
+    for (let t = 1; t < LEN; t += 1.5) { const r = R0 + t * W, y = o.y + d.y * t; if (Math.abs(y) >= r) continue; const w = Math.sqrt(r * r - y * y) * rand(.82, 1.05), c = o.clone().addScaledVector(d, t); if (Math.hypot(c.x, c.z) > World.R + 60) break; P.push(c.x + x.x * w, 0, c.z + x.z * w, c.x - x.x * w, 0, c.z - x.z * w); if (n) { const a = n * 2; I.push(a - 2, a - 1, a, a - 1, a + 1, a); } n++; } if (n < 2) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), hot = new THREE.Color(2.6, .75, .2), cold = new THREE.Color(.1, .07, .09), M = new THREE.Mesh(g, m); M.position.y = .07; M.frustumCulled = false; m.color.copy(hot);
     FX.temp(M, 7, (_, k) => { m.color.lerpColors(hot, cold, smooth(.02, .4, k)); m.opacity = .8 * (1 - smooth(.6, 1, k)); if (k < .5 && Math.random() < .5) { const i = Math.floor(rand(n)) * 6; FX.glow.emit(V(lerp(P[i], P[i + 3], Math.random()), .1, lerp(P[i + 2], P[i + 5], Math.random())), V(0, rand(1, 4), 0), 1, .2, 0xff7030); } });
   }

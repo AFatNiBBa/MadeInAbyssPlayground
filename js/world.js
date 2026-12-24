@@ -1,7 +1,7 @@
-const CELL = 2, NX = 64, NY = 15;
+const CELL = 2; let NX = 112, NY = 22; // la modalità Esplora usa una griglia più grande
 const NOISE = `float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*ns(p);p=p*2.03+7.;a*=.5;}return s;}`;
 const World = {
-  R: 60, t: { value: 0 }, grid: new Int32Array(NX * NY * NX).fill(-1), blocks: [], dirty: false, chk: 0,
+  R: 60, y0: 0, t: { value: 0 }, grid: new Int32Array(NX * NY * NX).fill(-1), blocks: [], dirty: false, chk: 0,
   id(x, y, z) { return x < 0 || y < 0 || z < 0 || x >= NX || z >= NX || y >= NY ? -1 : x + NX * (z + NX * y); },
   c(v) { return Math.floor(v / CELL) + NX / 2; },
   at(x, y, z) { const i = this.id(this.c(x), Math.floor(y / CELL), this.c(z)); return i < 0 ? -1 : this.grid[i]; },
@@ -16,13 +16,13 @@ const World = {
     for (let i = 0; i < n; i++) for (const a of ['x', 'z', 'y']) {
       const d = b.vel[a] * s; if (!d) continue; const old = b.pos[a]; b.pos[a] += d;
       if (this.box(b)) { if (a === 'y') { if (d < 0) { const top = (Math.floor(b.pos.y / CELL) + 1) * CELL + .001; b.pos.y = top - old < .6 && top >= b.pos.y ? Math.max(old, top) : old; b.ground = true; } else b.pos.y = old; } else { b.pos[a] = old; b.hitN = V(); b.hitN[a] = -Math.sign(d); } b.vel[a] = 0; }
-      if (a === 'y' && b.pos.y <= 0) { b.pos.y = 0; b.ground = true; if (b.vel.y < 0) b.vel.y = 0; }
+      if (a === 'y' && b.pos.y <= this.y0) { b.pos.y = this.y0; b.ground = true; if (b.vel.y < 0) b.vel.y = 0; }
     }
     const r = Math.hypot(b.pos.x, b.pos.z); if (r > this.R) { b.pos.x *= this.R / r; b.pos.z *= this.R / r; b.edge = true; } else b.edge = false;
   },
   ray(o, d, max) { // DDA
     let x = this.c(o.x), y = Math.floor(o.y / CELL), z = this.c(o.z); const st = [Math.sign(d.x), Math.sign(d.y), Math.sign(d.z)], c = [x, y, z], O = [o.x + NX, o.y, o.z + NX], D = [d.x, d.y, d.z], tm = [], td = [];
-    for (let i = 0; i < 3; i++) { td[i] = D[i] ? Math.abs(CELL / D[i]) : 1e9; tm[i] = D[i] ? ((c[i] + (st[i] > 0 ? 1 : 0)) * CELL - O[i]) / D[i] : 1e9; } const gr = d.y < 0 ? -o.y / d.y : 1e9; let t = 0, ax = 1;
+    for (let i = 0; i < 3; i++) { td[i] = D[i] ? Math.abs(CELL / D[i]) : 1e9; tm[i] = D[i] ? ((c[i] + (st[i] > 0 ? 1 : 0)) * CELL - O[i]) / D[i] : 1e9; } const gr = d.y < 0 ? (this.y0 - o.y) / d.y : 1e9; let t = 0, ax = 1;
     for (let k = 0; k < 160; k++) { const id = this.id(...c), b = id < 0 ? -1 : this.grid[id]; if (b >= 0 && k > 0) { const n = V(); n.setComponent(ax, -st[ax]); return { dist: t, point: o.clone().addScaledVector(d, t), normal: n, block: b }; } ax = tm[0] < tm[1] ? (tm[0] < tm[2] ? 0 : 2) : (tm[1] < tm[2] ? 1 : 2); t = tm[ax]; if (t > max || t > gr) break; tm[ax] += td[ax]; c[ax] += st[ax]; }
     return gr <= max && gr >= 0 ? { dist: gr, point: o.clone().addScaledVector(d, gr), normal: UP.clone(), block: -1 } : null;
   },
