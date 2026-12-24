@@ -1,0 +1,5 @@
+.env
+.env.*
+node_modules/
+*.blend1
+.claude/settings.local.json

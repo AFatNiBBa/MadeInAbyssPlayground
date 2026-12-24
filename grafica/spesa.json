@@ -1,0 +1,96 @@
+{
+ "totale": 100800,
+ "voci": [
+  {
+   "names": [
+    "brina"
+   ],
+   "used": 2400
+  },
+  {
+   "names": [
+    "volto",
+    "panorama",
+    "arena",
+    "pietra",
+    "suolo",
+    "roccia",
+    "selciato",
+    "piante",
+    "fronde",
+    "effetti"
+   ],
+   "used": 24000
+  },
+  {
+   "names": [
+    "brina2",
+    "volto2"
+   ],
+   "used": 4800
+  },
+  {
+   "names": [
+    "volto3",
+    "lontano"
+   ],
+   "used": 4800
+  },
+  {
+   "names": [
+    "brina3",
+    "volto4"
+   ],
+   "used": 4800
+  },
+  {
+   "names": [
+    "ottone",
+    "ottone_v",
+    "sciro",
+    "lanternaio",
+    "spacca",
+    "tessi",
+    "campanaro"
+   ],
+   "used": 16800
+  },
+  {
+   "names": [
+    "sale",
+    "legno",
+    "tronco",
+    "sabbia",
+    "vetrata",
+    "coralli",
+    "relitti",
+    "kelp"
+   ],
+   "used": 19200
+  },
+  {
+   "names": [],
+   "used": 0
+  },
+  {
+   "names": [
+    "soffitto",
+    "ardesia",
+    "lume",
+    "fregio",
+    "appesi",
+    "facciate",
+    "alberi",
+    "abissali"
+   ],
+   "used": 19200
+  },
+  {
+   "names": [
+    "tegole",
+    "intonaco"
+   ],
+   "used": 4800
+  }
+ ]
+}

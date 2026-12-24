@@ -49,7 +49,7 @@ for n in ('lontano', 'volto4'):
 for n in ('ottone', 'sciro', 'lanternaio', 'spacca', 'tessi', 'campanaro'):
     if do(n): a = load(n)[..., :3]; fg = erode(~background(a, .05), 3); c, m = bleed(a, fg, 90); c[m == 0] = a[fg].mean(0); save(n, rgba(c, np.ones(m.shape)), q=90)
 if do('ottone_v'): save('ottone_v', load('ottone_v'), q=88)
-for n, sa, g, t in (('sale', .95, .84, (1, .96, 1)), ('legno', .85, 1.55, (1.04, .98, .92)), ('tronco', .72, 1.05, (1, .98, 1)), ('sabbia', .7, 1.0, (1, .99, 1.02)), ('soffitto', .75, 1.1, (1, 1, 1.02)), ('ardesia', .85, 1.25, (1, 1, 1)), ('lume', .95, 1.2, (1, 1, 1)), ('fregio', .7, 1.05, (1, .99, 1.02))):
+for n, sa, g, t in (('sale', .95, .84, (1, .96, 1)), ('legno', .85, 1.55, (1.04, .98, .92)), ('tronco', .72, 1.05, (1, .98, 1)), ('sabbia', .7, 1.0, (1, .99, 1.02)), ('soffitto', .75, 1.1, (1, 1, 1.02)), ('ardesia', .85, 1.25, (1, 1, 1)), ('lume', .95, 1.2, (1, 1, 1)), ('fregio', .7, 1.05, (1, .99, 1.02)), ('tegole', .8, 1.05, (1, 1, 1)), ('intonaco', .75, 1.0, (1, 1, 1))):
     if do(n): c = seamless(grade(load(n)[..., :3], sa, g, t)); save(n, rgba(half(c), np.ones((512, 512))), q=88)
 for n in ('vetrata', 'coralli', 'relitti', 'appesi', 'facciate', 'abissali'):
     if do(n):

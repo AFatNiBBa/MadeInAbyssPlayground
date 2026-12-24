@@ -1,3 +1,5 @@
+// sasso scheggiato: poliedro irregolare a facce piane
+const scheggia = (n, d = 0) => { const g = new THREE.IcosahedronGeometry(.62, d), p = g.attributes.position, m = {}; let s = 91 + n * 37; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(2)).join(), z = m[k] || (m[k] = .72 + r() * .5); p.setXYZ(i, p.getX(i) * z, p.getY(i) * z, p.getZ(i) * z); } g.computeVertexNormals(); return g; };
 class Particles {
   constructor(n, additive) {
     this.n = n; this.i = 0; this.d = [];
@@ -54,7 +56,7 @@ const FX = {
     }
     this.arcG = arcG; this.ringG = ringG;
     // detriti
-    this.debN = 260; this.deb = []; this.debI = 0; this.debM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), toonMat(0xffffff), this.debN); this.debM.frustumCulled = false; this.debM.castShadow = true;
+    this.debN = 420; this.deb = []; this.debI = 0; this.debM = new THREE.InstancedMesh(scheggia(0), toonMat(0xffffff), this.debN); this.debM.frustumCulled = false; this.debM.castShadow = true;
     const z = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < this.debN; i++) { this.deb.push({ t: 0, p: V(), v: V(), r: V(), w: V(), s: 1 }); this.debM.setMatrixAt(i, z); this.debM.setColorAt(i, col(0xffffff)); } G.scene.add(this.debM);
     this.temps = []; this.nums = []; const box = document.getElementById('nums');
     for (let i = 0; i < 40; i++) { const e = document.createElement('b'); box.appendChild(e); this.nums.push({ e, t: 0, p: V() }); }
@@ -95,7 +97,7 @@ const FX = {
     for (const q of this.sprites) if (q.t > 0) { q.t -= dt; const k = Math.max(0, q.t / q.d); q.s.scale.setScalar(q.size * (1.25 - k * .5)); q.s.material.opacity = k; if (q.t <= 0) q.s.visible = false; }
     for (const q of this.arcs) if (q.t > 0) { q.t -= dt; const k = 1 - Math.max(0, q.t / q.d); q.m.material.uniforms.k.value = k; q.m.scale.setScalar(q.r + q.g * k); if (q.t <= 0) q.m.visible = false; }
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
-    this.deb.forEach((d, i) => { if (d.t <= 0) return; d.t -= dt; d.v.y -= 24 * dt; d.p.addScaledVector(d.v, dt); if (d.p.y < d.s / 2) { d.p.y = d.s / 2; d.v.y *= -.35; d.v.x *= .6; d.v.z *= .6; d.w.multiplyScalar(.6); } d.r.addScaledVector(d.w, dt); M.compose(d.p, Q.setFromEuler(E.set(d.r.x, d.r.y, d.r.z)), V(1, 1, 1).multiplyScalar(d.t > 0 ? d.s * Math.min(1, d.t * 3) : 0)); this.debM.setMatrixAt(i, M); }); this.debM.instanceMatrix.needsUpdate = true;
+    this.deb.forEach((d, i) => { if (d.t <= 0) return; d.t -= dt; d.v.y -= 24 * dt; d.p.addScaledVector(d.v, dt); if (d.v.y < 0 && (d.p.y < World.y0 + d.s * .3 || World.solid(d.p.x, d.p.y - d.s * .3, d.p.z))) { d.p.y = World.solid(d.p.x, d.p.y - d.s * .3, d.p.z) ? Math.floor((d.p.y - d.s * .3) / 2) * 2 + 2 + d.s * .3 : World.y0 + d.s * .3; d.v.y *= -.35; d.v.x *= .6; d.v.z *= .6; d.w.multiplyScalar(.6); } d.r.addScaledVector(d.w, dt); M.compose(d.p, Q.setFromEuler(E.set(d.r.x, d.r.y, d.r.z)), V(1, .55 + (i % 5) * .13, .75 + (i % 3) * .2).multiplyScalar(d.t > 0 ? d.s * Math.min(1, d.t * 3) : 0)); this.debM.setMatrixAt(i, M); }); this.debM.instanceMatrix.needsUpdate = true;
     this.temps = this.temps.filter(t => { t.t += dt; const k = t.t / t.d; if (k >= 1) { G.scene.remove(t.obj); return false; } t.fn?.(t.obj, k, dt); return true; });
     const w = innerWidth / 2, h = innerHeight / 2, v = V();
     for (const q of this.nums) { if (q.t > 0) { q.t -= dt; q.p.y += dt * 2; v.copy(q.p).project(G.camera); const s = q.t > .7 ? 1.5 : 1; q.e.style.opacity = v.z < 1 ? Math.min(1, q.t * 3) : 0; q.e.style.transform = `translate(${w + v.x * w}px,${h - v.y * h}px) translate(-50%,-50%) scale(${s})`; } else if (q.e.style.opacity !== '0') q.e.style.opacity = '0'; }

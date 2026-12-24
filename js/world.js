@@ -1,4 +1,4 @@
-const CELL = 2; let NX = 112, NY = 22; // la modalità Esplora usa una griglia più grande
+const CELL = 2; let NX = 112, NY = 30; // la modalità Esplora usa una griglia più grande
 const NOISE = `float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*ns(p);p=p*2.03+7.;a*=.5;}return s;}`;
 const World = {
   R: 60, y0: 0, t: { value: 0 }, grid: new Int32Array(NX * NY * NX).fill(-1), blocks: [], dirty: false, chk: 0,
