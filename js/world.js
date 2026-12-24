@@ -10,8 +10,11 @@ const World = {
     for (let x = this.c(b.pos.x - b.hw); x <= this.c(b.pos.x + b.hw); x++) for (let z = this.c(b.pos.z - b.hw); z <= this.c(b.pos.z + b.hw); z++)
       for (let y = Math.floor(b.pos.y / CELL); y <= Math.floor((b.pos.y + b.h) / CELL); y++) { const i = this.id(x, y, z); if (i >= 0 && this.grid[i] >= 0) return true; } return false;
   },
+  libera(b, dt) { // compenetrazione: esce dalla parte più vicina, altrimenti risale
+    const p = b.pos, o = p.clone(); for (const r of [.12, .3, .55, .9]) for (const a of [V(0, 1, 0), V(0, -1, 0), V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1)]) { p.copy(o).addScaledVector(a, r); if (p.y >= this.y0 && !this.box(b)) return; } p.copy(o); p.y += 14 * dt;
+  },
   move(b, dt) { // collisione AABB contro i blocchi
-    b.ground = false; b.hitN = null; if (this.box(b)) b.pos.y += 14 * dt;
+    b.ground = false; b.hitN = null; if (this.box(b)) this.libera(b, dt);
     const n = Math.max(1, Math.ceil(b.vel.length() * dt / .5)), s = dt / n;
     for (let i = 0; i < n; i++) for (const a of ['x', 'z', 'y']) {
       const d = b.vel[a] * s; if (!d) continue; const old = b.pos[a]; b.pos[a] += d;

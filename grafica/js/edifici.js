@@ -46,6 +46,7 @@ class Edifici {
   // le cime in rovina sono già sbrecciate
   consuma(x, y, z, q) { this.logori.set(this.k(x, y, z), q); }
   tutto() { this.coda.clear(); const S = new Set(), { NX, NY, L } = this; for (let y = 0; y < NY; y++) for (let z = 0; z < NX; z++) for (let x = 0; x < NX; x++) if (this.tipo(x, y, z)) for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) if (x + a >= 0 && y + b >= 0 && z + c >= 0 && x + a < NX && z + c < NX && y + b < NY) S.add(this.dove(x + a, y + b, z + c)); for (const c of S) this.blocco(c); this.n = S.size; }
+  posa(x, y, z) { this.rotti.delete(this.k(x, y, z)); this.sporca(x, y, z); }
   togli(x, y, z) { this.rotti.set(this.k(x, y, z), 1); this.sporca(x, y, z); }
   ripara() { for (const k of this.rotti.keys()) this.sporca(k % this.NX, Math.floor(k / this.NX / this.NX), Math.floor(k / this.NX) % this.NX); this.rotti.clear(); Crolli.via(); }
   update() { if (!this.coda.size) return; const t = performance.now(); for (const c of this.coda) { this.coda.delete(c); this.blocco(c); if (performance.now() - t > 5) break; } }

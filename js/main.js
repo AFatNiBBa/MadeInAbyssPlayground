@@ -2,30 +2,6 @@ const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('sottomarea_' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('sottomarea_' + k, JSON.stringify(v)); } catch { } } };
 const Cfg = Object.assign({ quality: 'alta', vol: .6, sens: 1 }, store.get('cfg', {}));
 
-// ---------- comandi: tastiera + mouse e controller ----------
-const Input = {
-  k: {}, edge: {}, I: {}, pad: null, prev: {}, lock: false,
-  init() {
-    const map = { Space: 'jump', ShiftLeft: 'dash', ShiftRight: 'dash', KeyE: 'e', KeyC: 'c', KeyQ: 'q', KeyV: 'v', KeyR: 'r', KeyF: 'f' };
-    addEventListener('keydown', e => { if (e.repeat) return; if (['Space', 'Tab'].includes(e.code) && G.state === 'play') e.preventDefault(); this.k[e.code] = true; if (map[e.code]) this.edge[map[e.code]] = true; if (e.code === 'Tab') Cam.toggleLock(); if (e.code === 'Escape' || e.code === 'KeyP') Game.pause(); this.usePad = false; });
-    addEventListener('keyup', e => this.k[e.code] = false); addEventListener('blur', () => { this.k = {}; if (G.state === 'play') Game.pause(true); });
-    const cv = G.renderer.domElement; cv.addEventListener('mousedown', e => { if (G.state !== 'play') return; if (!document.pointerLockElement) this.grab(); this.k['m' + e.button] = true; if (e.button === 2) this.edge.heavy = true; if (e.button === 1) { e.preventDefault(); Cam.toggleLock(); } this.usePad = false; });
-    addEventListener('mouseup', e => this.k['m' + e.button] = false); addEventListener('contextmenu', e => e.preventDefault());
-    addEventListener('mousemove', e => { if (G.state === 'play' && (document.pointerLockElement || this.k.m0 || this.k.m2)) Cam.turn(e.movementX * .0023 * Cfg.sens, e.movementY * .0023 * Cfg.sens); });
-    document.addEventListener('pointerlockchange', () => { const l = !!document.pointerLockElement; if (this.lock && !l && G.state === 'play') Game.pause(true); this.lock = l; });
-  },
-  grab() { try { const p = G.renderer.domElement.requestPointerLock(); p?.catch?.(() => { }); } catch { } },
-  read(dt) {
-    const k = this.k, h = c => !!k[c], I = this.I; I.mx = (h('KeyD') || h('ArrowRight')) - (h('KeyA') || h('ArrowLeft')); I.my = (h('KeyW') || h('ArrowUp')) - (h('KeyS') || h('ArrowDown'));
-    const H = { jump: h('Space'), dash: h('ShiftLeft') || h('ShiftRight'), light: h('m0'), heavy: h('m2'), e: h('KeyE'), c: h('KeyC'), q: h('KeyQ'), v: h('KeyV'), r: h('KeyR'), f: h('KeyF') };
-    const p = [...(navigator.getGamepads?.() || [])].find(Boolean); if (p) {
-      const dz = v => Math.abs(v) < .16 ? 0 : v, b = i => p.buttons[i]?.pressed; if (dz(p.axes[0]) || dz(p.axes[1])) { I.mx = p.axes[0]; I.my = -p.axes[1]; } Cam.turn(dz(p.axes[2]) * dt * 3.3 * Cfg.sens, dz(p.axes[3]) * dt * 2.3 * Cfg.sens);
-      const M = { jump: 0, dash: 1, light: 2, heavy: 3, q: 4, e: 5, r: 6, f: 7, c: 12, v: 15 }; for (const n in M) { const d = b(M[n]); if (d) H[n] = true; if (d && !this.prev[n]) this.edge[n] = true; this.prev[n] = d; } for (const [n, i, f] of [['lk', 11, () => Cam.toggleLock()], ['st', 9, () => Game.pause()]]) { const d = b(i); if (d && !this.prev[n]) f(); this.prev[n] = d; }
-    }
-    Object.assign(I, H); for (const [n, q] of [['jump', 'pJump'], ['dash', 'pDash'], ['heavy', 'pHeavy'], ['e', 'pE'], ['c', 'pC'], ['q', 'pQ'], ['v', 'pV'], ['r', 'pR'], ['f', 'pF']]) I[q] = !!this.edge[n]; this.edge = {}; return I;
-  }
-};
-
 const Cam = {
   yaw: 0, pitch: -.12, dist: 7.2, dir: null, target: null, fov: 68, kick: 0,
   turn(x, y) { if (this.target) { x *= .2; y *= .2; } this.yaw -= x; this.pitch = clamp(this.pitch - y, -1.35, 1.25); },
@@ -34,7 +10,7 @@ const Cam = {
     const P = G.player, c = G.camera; if (this.target?.dead) this.target = null; const f0 = P.center();
     if (this.target) { const d = this.target.center().sub(f0), y = Math.atan2(d.x, d.z), p = Math.atan2(d.y - .4, Math.hypot(d.x, d.z)); this.yaw += angDiff(this.yaw, y) * (1 - Math.exp(-7 * real)); this.pitch = damp(this.pitch, clamp(p - .05, -.9, .9), 7, real); }
     this.dir.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)); this.f = this.f || f0.clone(); this.f.lerp(f0, 1 - Math.exp(-20 * real)); if (this.f.distanceTo(f0) > 6) this.f.copy(f0);
-    const right = V(-Math.cos(this.yaw), 0, Math.sin(this.yaw)), so = right.clone().multiplyScalar(1.9).add(V(0, 1.15, 0)), sl = so.length(), sd = so.clone().divideScalar(sl), sh = World.ray(this.f, sd, sl + .5);
+    const right = V(-Math.cos(this.yaw), 0, Math.sin(this.yaw)), so = right.clone().multiplyScalar(1.9).add(V(0, this.oy = damp(this.oy ?? 1.15, ['hang', 'wall'].includes(P.mode) && P.wn.y < -.5 ? -.9 : 1.15, 6, real), 0)), sl = so.length(), sd = so.clone().divideScalar(sl), sh = World.ray(this.f, sd, sl + .5);
     this.sl = sh && sh.block >= 0 ? Math.max(0, sh.dist - .5) : damp(this.sl ?? sl, sl, 6, real); const t = this.f.clone().addScaledVector(sd, this.sl); let L = this.dist + clamp(P.vel.length() / 32) * 1.6; const back = this.dir.clone().negate(), h = World.ray(t, back, L + .5); if (h && h.block >= 0) L = Math.max(1.1, h.dist - .45); this.L = L < (this.L || L) ? L : damp(this.L || L, L, 5, real);
     c.position.copy(t).addScaledVector(back, this.L); c.position.y = Math.max(World.y0 + .35, c.position.y); { const e = c.position.clone().sub(this.f), n = e.length(), w = World.ray(this.f, e.divideScalar(n), n + .4); if (w && w.block >= 0) c.position.copy(this.f).addScaledVector(e, Math.max(.6, w.dist - .4)); } G.shakeAmt = Math.max(0, G.shakeAmt - real * 2.4); const s = G.shakeAmt ** 1.5 * .32, T = performance.now() / 1000; c.lookAt(c.position.clone().add(this.dir)); c.position.add(V(Math.sin(T * 71) * s, Math.sin(T * 83 + 1) * s, Math.sin(T * 67 + 2) * s)); c.rotateZ(Math.sin(T * 59) * s * .05);
     const fv = this.fov + clamp((P.vel.length() - 13) / 25) * 16; this.kick = damp(this.kick, 0, 3.2, real); c.fov = damp(c.fov, fv + this.kick * 26, this.kick > .3 ? 22 : 7, real); c.updateProjectionMatrix(); c.updateMatrixWorld(); $('speed').style.opacity = clamp((P.vel.length() - 20) / 18) * .75;
@@ -72,9 +48,10 @@ const Game = {
 };
 
 const UI = {
-  show(id) { document.querySelectorAll('.scr').forEach(e => e.classList.toggle('on', e.id === id || (e.id === 'hud' && ['pause', 'upgrade'].includes(id)))); },
-  cards() { const b = $('cards'); b.innerHTML = ''; for (const id in CHARS) { const c = CHARS[id], e = document.createElement('button'); e.className = 'card' + (id === Game.sel ? ' sel' : ''); e.innerHTML = `<b>${c.name}</b><span>${c.role}</span>`; e.onclick = () => { Snd.init(); Snd.play('ui'); Game.preview(id); }; b.appendChild(e); } const c = CHARS[Game.sel]; $('desc').innerHTML = `<p>${c.desc}</p><ul>${c.moves.map(m => `<li><kbd>${m[0]}</kbd>${m[1]}</li>`).join('')}</ul><p class="tip">${c.tip}</p>`; },
-  skills() { const p = G.player; $('skills').innerHTML = p.def.moves.map(m => `<div class="sk" data-k="${m[2]}" data-cd="${m[3] || 0}"><i></i><kbd>${m[0]}</kbd><span>${m[1].replace(/ \(.*/, '')}</span></div>`).join(''); this.sk = [...document.querySelectorAll('.sk')]; $('pname').textContent = p.def.name; },
+  show(id) { document.querySelectorAll('.scr').forEach(e => e.classList.toggle('on', e.id === id || (e.id === 'hud' && (['pause', 'upgrade'].includes(id) || (id === 'comandi' && G.state === 'pause'))))); },
+  cards() { const b = $('cards'); b.innerHTML = ''; for (const id in CHARS) { const c = CHARS[id], e = document.createElement('button'); e.className = 'card' + (id === Game.sel ? ' sel' : ''); e.innerHTML = `<b>${c.name}</b><span>${c.role}</span>`; e.onclick = () => { Snd.init(); Snd.play('ui'); Game.preview(id); }; b.appendChild(e); } const c = CHARS[Game.sel]; $('desc').innerHTML = `<p>${c.desc}</p><ul>${c.moves.map(m => `<li><kbd>${Input.nome(m[2])}</kbd>${m[1]}</li>`).join('')}</ul><p class="tip">${Input.testo(c.tip)}</p>`; $('tastiBase').innerHTML = [['su,sx,giu,dx', 'muovi'], ['jump', 'salta'], ['dash', 'schiva'], ['lock', 'aggancia mira']].map(([a, t]) => `<kbd>${a.split(',').map(q => Input.nome(q)).join(' ')}</kbd>${t}`).join(' &nbsp; ') + ' &nbsp; <kbd>Esc</kbd>pausa'; },
+  nomi() { if (G.state === 'menu') this.cards(); else this.skills(); },
+  skills() { const p = G.player; $('skills').innerHTML = p.def.moves.map(m => `<div class="sk" data-k="${m[2]}" data-cd="${m[3] || 0}"><i></i><kbd>${Input.nome(m[2])}</kbd><span>${m[1].replace(/ \(.*/, '')}</span></div>`).join(''); this.sk = [...document.querySelectorAll('.sk')]; $('pname').textContent = p.def.name; },
   banner(a, b) { const e = $('banner'); e.innerHTML = `<h2>${a}</h2><p>${b || ''}</p>`; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); },
   toast(t) { const e = $('toast'); e.textContent = t; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }, flash() { const e = $('flash'); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }, hurt() { const e = $('hurtv'); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); },
   update() {
