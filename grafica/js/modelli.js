@@ -15,7 +15,7 @@ const VOLTI = {
   ottone: `vec2 u=vec2((512.+vR.x*4600.)/1024.,1.-(460.-(vR.y-2.605)*3600.)/1024.);vec3 pelle=texture2D(tP,vec2(.5,.62)).rgb;vec4 t=texture2D(tP,clamp(u,.01,.99));float bo=smoothstep(.095,.108,abs(vR.x))+step(vR.z,.03)+smoothstep(2.482,2.472,vR.y);t.rgb=mix(t.rgb,pelle,clamp(bo,0.,1.))*1.06;t.rgb=mix(t.rgb,vec3(.1,.032,.05),smoothstep(-.005,-.02,vR.z)*step(2.5,vR.y));`,
   // uB = apertura degli occhi
   scheggia: `vec2 k=vec2(vR.x*2400.,512.-(vR.y-1.92)*2400.);vec3 pelle=texture2D(tP,vec2(.5,.06)).rgb;vec4 t=texture2D(tP,vec2(clamp((512.+k.x)/1024.,.01,.99),1.-clamp(k.y/1024.,.01,.99)));float ax=abs(k.x);
-    if(uB<.99){vec2 e=vec2((ax-227.)/174.,(508.-k.y)/165.);float lid=mix(-.75,1.1,uB)-e.x*e.x*mix(-.3,.7,uB),in1=step(length(e),1.03);t.rgb=mix(t.rgb,pelle*vec3(.95,.89,.87),in1*max(step(lid,e.y),step(uB,.3)));t.rgb=mix(t.rgb,vec3(.03,.012,.012),smoothstep(.13,.08,abs(e.y-lid))*smoothstep(1.,.93,abs(e.x)));}t.rgb=mix(t.rgb,pelle,smoothstep(.04,.02,vR.z))*1.12;if(vR.z<-.5)t.rgb*=vec3(.72,.62,.64);lume=step(.55,t.r-t.b)*.3;`
+    if(uB<.99){vec2 e=vec2((ax-225.)/174.,(462.-k.y)/165.);float lid=mix(-.75,1.1,uB)-e.x*e.x*mix(-.3,.7,uB),in1=step(length(e),1.03);t.rgb=mix(t.rgb,pelle*vec3(.95,.89,.87),in1*max(step(lid,e.y),step(uB,.3)));t.rgb=mix(t.rgb,vec3(.03,.012,.012),smoothstep(.13,.08,abs(e.y-lid))*smoothstep(1.,.93,abs(e.x)));}t.rgb=mix(t.rgb,pelle,smoothstep(.04,.02,vR.z))*1.12;if(vR.z<-.5)t.rgb*=vec3(.72,.62,.64);lume=step(.55,t.r-t.b)*.3;`
 };
 const _gm = {};
 function geoModello(nome, parte) {
