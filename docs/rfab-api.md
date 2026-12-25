@@ -6,7 +6,7 @@
 
 ## Regole di spesa
 - 50.000 token = 1 $. Saldo: `GET /api/tokens/balance`.
-- **Tetto totale approvato: 2,20 $ (110.000 token)**, applicato da `grafica/genera.js`. Un'immagine costa circa 2.400 token. Chiedere all'utente prima di superarlo; avvisarlo se il saldo sta finendo.
+- **Tetto totale approvato: 2,80 $ (140.000 token)**, applicato da `grafica/genera.js`. Un'immagine costa circa 2.400 token. Chiedere all'utente prima di superarlo; avvisarlo se il saldo sta finendo.
 
 ## Contenuti
 Solo il mondo originale di Sottomarea (Brina, Madre Ottone, Sciro, creature nostre). Nei prompt niente nomi di anime, studi, artisti o personaggi esistenti.

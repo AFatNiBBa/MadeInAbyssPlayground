@@ -1,75 +1,109 @@
-# Scheggia: una Sciro in miniatura, personaggio di prova. Misure dalla tavola scheggia (400 px = 1)
+# Scheggia: cucciola di lupo a quattro braccia, personaggio di prova. Misure dalla tavola scheggia (400 px = 1)
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from kit import *
-J = dict(hips=[None, 0, .54, -.02, 0], torso=['hips', 0, .64, -.02, 0], head=['torso', 0, 1.34, -.02, 0], jaw=['head', 0, 1.43, .18, 0])
+from mathutils.kdtree import KDTree
+A = .594; DX, DY = math.sin(A), -math.cos(A); SP, OM, ME = (.21, 1.5), .25, .21  # direzione delle braccia nella tavola, spalla, lunghezze
+J = dict(hips=[None, 0, .8, -.02, 0], torso=['hips', 0, .95, -.02, 0], head=['torso', 0, 1.72, -.02, 0], jaw=['head', 0, 1.805, .17, 0], q0=['head', 0, 1.9, -.2, 0], q1=['q0', 0, 1.5, -.34, 0], q2=['q1', 0, 1.05, -.38, 0])
+P2 = lambda u, s, o=SP: (s*(o[0]+DX*u), o[1]+DY*u)
+for n, s in (('L', 1), ('R', -1)):  # a: braccio davanti; b, m, f: braccio dietro, con un'articolazione in più
+    J['a'+n] = ['torso', s*SP[0], SP[1], .115, s*A]; J['e'+n] = ['a'+n, *P2(OM, s), .115, s*A]; J['b'+n] = ['torso', s*SP[0], SP[1], -.17, s*A]; J['m'+n] = ['b'+n, *P2(ME, s), -.17, s*A]; J['f'+n] = ['m'+n, *P2(2*ME, s), -.17, s*A]
+    J['l'+n] = ['hips', s*.15, .74, -.02, 0]; J['k'+n] = ['l'+n, s*.215, .42, -.02, 0]; J['o'+n] = ['head', s*.15, 2.17, -.05, 0]
+K = Kit('scheggia', J); K.ossa = ['hips', 'torso', 'lL', 'lR', 'head', 'q0', 'q1', 'q2']
+sm = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a), 0, 1)); tau = 2*math.pi; rng = np.random.default_rng(7)
+def pesi(d):  # {osso: peso} -> quattro indici e pesi
+    k = list(d); return np.tile(np.array([K.ossa.index(o) for o in k] + [0]*(4-len(k))), (len(d[k[0]]), 1)), np.stack([d[o] for o in k] + [np.zeros(len(d[k[0]]))]*(4-len(k)), 1)
+def giro(bm, prof, N=52, dentro=False):  # prof: (raggio x, raggio z, y, fr(angolo), fy(angolo))
+    R = [[bm.verts.new(B((rx*(fr(a) if fr else 1)*math.sin(a), y + (fy(a) if fy else 0), -.02 + rz*(fr(a) if fr else 1)*math.cos(a)))) for a in [i/N*tau for i in range(N)]] for rx, rz, y, fr, fy in prof]
+    for a, b in zip(R, R[1:]):
+        for i in range(N): bm.faces.new([a[i], a[(i+1) % N], b[(i+1) % N], b[i]])
+    bm.faces.new(R[0]); bm.faces.new(R[-1])
+# --- stracci: W = [fronte, fianco, dorso, alto]
+dente = lambda n, k, f=0: (lambda a: -k*(1-2*abs(((a/tau*n + f) % 1) - .5)) + k*.35*math.sin(a*7+f*9))
+def tunica(P, N, W): R = P.copy(); R[:, 0] *= .95 - .3*sm(1.18, 1.32, P[:, 1]); R[:, 1] = np.maximum(R[:, 1], .6 + .1*np.abs(np.sin(np.arctan2(P[:, 0], P[:, 2])))); W = W.copy(); W[:, 1] = 1 - sm(.78, .86, P[:, 1]); return R, W
+def wt(P): y, x = P[:, 1], P[:, 0]; t = sm(.82, 1.15, y); g = (1-t)*sm(.92, .62, y)*.7; l = sm(-.12, .12, x); return pesi(dict(hips=1-t-g, torso=t, lL=g*l, lR=g*(1-l)))
+or1 = lambda a: .05*abs(math.sin(a)) + dente(13, .085)(a); bm = bmesh.new()
+giro(bm, [(.1, .1, .82, None, None), (.35, .27, .68, None, None), (.375, .292, .63, None, or1), (.392, .305, .625, None, or1), (.375, .292, .72, None, None), (.33, .26, .92, None, None), (.275, .222, 1.12, None, None), (.252, .205, 1.2, None, None), (.265, .215, 1.26, None, None), (.265, .212, 1.4, None, None), (.23, .18, 1.53, None, None), (.1, .1, 1.58, None, None)]); K.add('tunica', bm, 'torso', R=tunica, skin=wt)
+bm = bmesh.new(); tor(bm, (0, 1.208, -.02), .262, .017, 1, .81, 0, 'y', 40, 8); K.add('corda', bm, 'torso', R=lambda P, N, W: (np.stack([P[:, 0]*.93, 1.2 + (P[:, 1]-1.208)*.5, P[:, 2]], 1), W*np.array([1, 0, 1, 0])))
+# scialle: due gobbe per lato, una per ogni spalla
+def gobbe(k): return lambda a: 1 + k*sum(math.exp(-((abs(math.atan2(math.sin(a), math.cos(a))) - c)/.3)**2) for c in (.86, 2.32))
+bav = lambda a: -.045*math.cos(a)
+or2 = lambda a: -.15*abs(math.cos(a))**3 + .035*abs(math.sin(a))**4 + dente(17, .05, .3)(a); bm = bmesh.new()
+giro(bm, [(.13, .12, 1.66, None, None), (.18, .165, 1.7, None, bav), (.21, .195, 1.725, None, bav), (.24, .222, 1.7, None, bav), (.228, .208, 1.668, None, None), (.264, .238, 1.645, None, None), (.25, .215, 1.625, None, None), (.29, .23, 1.598, gobbe(.2), None), (.325, .24, 1.54, gobbe(.34), None), (.34, .258, 1.47, gobbe(.36), or2), (.32, .24, 1.475, gobbe(.35), or2), (.29, .21, 1.54, gobbe(.3), None), (.15, .14, 1.62, None, None)], 68)
+K.add('scialle', bm, 'torso', R=lambda P, N, W: (np.stack([P[:, 0]*.88, np.minimum(P[:, 1] + .035*sm(1.55, 1.65, P[:, 1]), 1.735), P[:, 2]*.95], 1), W))
+# --- testa
+bm = bmesh.new(); ell(bm, (0, 1.99, -.02), (.228, .235, .212), 28, 22); path(bm, [(0, 1.9, .01, .22, .11, .186), (0, 1.825, .028, .16, .078, .15)]); ell(bm, (0, 1.868, .197), (.01, .009, .012)); path(bm, [(0, 1.8, -.02, .08, .05, .08), (0, 1.62, -.02, .08, .05, .08)]); K.add('testa', bm, 'head', vox=.012, smooth=5, tris=4200, mat=1)
+# --- pelo: ciocche affusolate. Ogni vertice porta (lungo la ciocca, di traverso, tinta) al posto della posizione sulla tavola
+class Pelo:
+    def __init__(s): s.bm, s.D = bmesh.new(), []
+    def ciocca(s, f, w, t, cen, n=9, tinta=None, base=.7):  # f(u) = curva
+        cen = Vector(cen); tn = rng.random() if tinta is None else tinta; ring = []
+        for i in range(n):
+            u = i/(n-1); p = Vector(f(u)); d = (Vector(f(min(1, u+.03))) - Vector(f(max(0, u-.03)))).normalized(); out = p - cen; out = (out - d*out.dot(d)).normalized(); side = d.cross(out).normalized(); k = (1-u**2.6)*(base + .5*math.sin(math.pi*min(1, u*1.3))) + .012; r = []
+            for a, b in ((1, 0), (.55, .75), (0, 1), (-.55, .75), (-1, 0), (0, -.7)): q = p + side*w*k*a + out*t*k*b; r.append(s.bm.verts.new(B(q))); s.D.append((q, (u, a, tn)))
+            ring.append(r)
+        for a, b in zip(ring, ring[1:]):
+            for j in range(6): s.bm.faces.new([a[j], a[(j+1) % 6], b[(j+1) % 6], b[j]])
+        s.bm.faces.new(ring[0]); s.bm.faces.new(ring[-1])
+    def R(s, fondo=(.12, .4, .2)):
+        kd = KDTree(max(1, len(s.D))); [kd.insert(q, i) for i, (q, _) in enumerate(s.D)]; kd.balance()
+        def f(P, N, W):
+            o = []
+            for p in P: _, i, d = kd.find(Vector(p)) if s.D else (0, 0, 1); o.append(s.D[i][1] if d is not None and d < 1e-4 else fondo)
+            return np.array(o, float), W
+        return f
+def bez(*P): P = [Vector(p) for p in P]; return (lambda u: (1-u)**2*P[0] + 2*u*(1-u)*P[1] + u*u*P[2]) if len(P) == 3 else (lambda u: (1-u)**3*P[0] + 3*u*(1-u)**2*P[1] + 3*u*u*(1-u)*P[2] + u**3*P[3])
+CE = (0, 1.97, -.06)
+def sul(az, el, k=1): c = math.cos(el); return Vector((.25*k*c*math.sin(az), 2.0 + .25*k*math.sin(el), -.05 + .225*k*c*math.cos(az)))
+C = Pelo(); ell(C.bm, (0, 2.015, -.06), (.25, .25, .205), 26, 18)
+def giu(az, el, y, larg, gira, w, t=.036, tinta=None):  # ciocca che scende dalla nuca, si allarga e scatta in fuori
+    su = rng.uniform(.3, 1.25); larg *= rng.uniform(.8, 1.15)
+    a = sul(az, el, .93); s, c = math.sin(az), math.cos(az); r1 = .30 + .03*larg; H = a.y - y
+    C.ciocca(bez(a, (s*(r1+.05), a.y - H*.22, -.05 + c*(.31+.03*larg)), (s*(.29+.17*larg), y - .02*su, -.06 + c*(.30+.13*larg)), (s*(.44+.3*larg) + gira*.07, y + .13*su, -.08 + c*(.40+.24*larg))), w, t, CE if y > 1.6 else (0, y+.3, -.05), 10, tinta)
+for i in range(11): az = math.pi + (i-5)*.185 + rng.uniform(-.04, .04); giu(az, -.1, .62 + .11*abs(i-5)/5 + rng.uniform(-.06, .09), 1.1, (i-5)*.3, .105)
+for i in range(12): az = math.pi + (i-5.5)*.2 + rng.uniform(-.05, .05); giu(az, .12, .98 + rng.uniform(-.08, .1), 1.25, (i-5.5)*.4, .1)
+for i in range(12): az = math.pi + (i-5.5)*.215 + rng.uniform(-.05, .05); giu(az, .35, 1.3 + rng.uniform(-.07, .08), 1.2, (i-5.5)*.4, .098)
+for i in range(13): az = math.pi + (i-6)*.27 + rng.uniform(-.05, .05); giu(az, .62, 1.6 + rng.uniform(-.05, .06), 1.05, (i-6)*.35, .092)
+for i in range(12): az = math.pi + (i-5.5)*.36 + rng.uniform(-.05, .05); giu(az, .95, 1.8 + rng.uniform(-.04, .05), .75, (i-5.5)*.2, .085)
+for s in (1, -1):  # ciocche ai lati del viso, fino al petto
+    C.ciocca(bez((s*.185, 2.1, .06), (s*.285, 1.95, .13), (s*.2, 1.7, .24), (s*.235, 1.36, .29)), .058, .028, CE, 10); C.ciocca(bez((s*.2, 2.08, .02), (s*.33, 1.95, .06), (s*.27, 1.72, .17), (s*.36, 1.53, .235)), .06, .03, CE, 10); C.ciocca(bez((s*.17, 2.14, .07), (s*.265, 2.03, .16), (s*.215, 1.87, .165), (s*.265, 1.76, .19)), .05, .026, CE, 9)
+    C.ciocca(bez((s*.21, 2.06, -.03), (s*.33, 1.98, 0), (s*.34, 1.8, .02), (s*.53, 1.79, -.02)), .065, .03, CE, 9); C.ciocca(bez((s*.2, 2.12, -.05), (s*.31, 2.1, -.03), (s*.37, 1.98, -.02), (s*.53, 2.02, -.07)), .055, .028, CE, 8)
+for x0, x1, y1, w in ((-.15, -.225, 1.965, .05), (-.115, -.165, 2.015, .058), (-.07, -.085, 1.99, .056), (-.02, -.012, 1.925, .05), (.03, .045, 1.995, .052), (.08, .105, 2.02, .058), (.12, .17, 1.985, .056), (.155, .232, 1.95, .048)): C.ciocca(bez((x0*.6, 2.245, .0), (x0*1.1, 2.27, .17), (x0*1.3, 2.13, .235), (x1, y1, .245-abs(x1)*.4)), w, .024, CE, 9)
+for i in range(9): az = i/9*tau + .3; C.ciocca(bez(sul(az, 1.35, .95), sul(az, .95, 1.17), sul(az+.2, .5, 1.13)), .085, .028, CE, 8)
+def wc(P):  # la criniera segue la testa in alto e i tre snodi scendendo
+    y = P[:, 1]; a = sm(1.98, 1.78, y); b = sm(1.72, 1.3, y); c = sm(1.25, .85, y); return pesi(dict(head=1-a, q0=a*(1-b), q1=a*b*(1-c), q2=a*b*c))
+K.add('criniera', C.bm, 'head', R=C.R(), skin=wc, sharp=55, mat=3)
+# ciuffi ribelli in cima: un ricciolo e due punte
+for i in range(3):
+    Q = Pelo()
+    if i == 0: f = lambda u: (.02 + .085*math.sin(u*4.6) - .02*u, 2.235 + .1*(1-math.cos(u*4.6)) , -.02 - .03*u + .05*math.sin(u*4.6)*u)
+    else: s = 1 if i == 1 else -1; f = bez((s*.05, 2.22, -.04), (s*.07, 2.4, -.06), (s*.2, 2.42, -.16 - .04*s))
+    Q.ciocca(f, .03 if i == 0 else .04, .017, (0, 2.3, -.3) if i == 0 else CE, 14 if i == 0 else 8, .95 if i != 2 else .5); J['c%d' % i] = ['head', *f(0), 0]; K.add('ciuffo%d' % i, Q.bm, 'c%d' % i, R=Q.R(), sharp=55, mat=3)
 for n, s in (('L', 1), ('R', -1)):
-    J['a'+n] = ['torso', s*.17, 1.16, -.03, s*1.97]; J['e'+n] = ['a'+n, s*.33, 1.228, -.03, s*1.97]; J['b'+n] = ['torso', s*.2, .935, -.03, s*1.27]; J['f'+n] = ['b'+n, s*.36, .885, -.03, s*1.27]
-    J['l'+n] = ['hips', s*.15, .5, -.02, 0]; J['k'+n] = ['l'+n, s*.18, .28, -.02, 0]
-K = Kit('scheggia', J); K.ossa = ['hips', 'torso', 'lL', 'lR']
-sm = lambda a, b, x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a), 0, 1))
-def pelle(P):  # il cappotto segue busto, bacino e un po' le gambe
-    y, x = P[:, 1], P[:, 0]; t = sm(.52, .84, y); g = (1-t)*sm(.62, .36, y)*.75; l = sm(-.12, .12, x); w = np.stack([1-t-g, t, g*l, g*(1-l)], 1); return np.tile(np.arange(4), (len(P), 1)), w
-# pesi delle viste della tavola: W = [fronte, fianco, dorso, alto]
-def cotone(P, N, W):  # di fianco la tavola ha le maniche dipinte: lì si usano solo fronte e dorso
-    R = P.copy(); R[:, 0] *= .95; W = W.copy(); W[:, 1] = 1 - sm(.6, .7, P[:, 1]); return R, W
-# cappotto a campana, spesso all'orlo e cavo sotto
-bm = bmesh.new(); N = 48; prof = [(.10, .5), (.345, .39), (.362, .362), (.39, .356), (.392, .39), (.352, .55), (.305, .74), (.262, .92), (.232, 1.08), (.205, 1.2), (.15, 1.262), (.09, 1.27)]; rows = []
-for r, y in prof: rows.append([bm.verts.new(B((r*math.sin(i/N*2*math.pi), y, -.015 + r*(.86 - .1*max(0, y-.4))*math.cos(i/N*2*math.pi)))) for i in range(N)])
-for a, b in zip(rows, rows[1:]):
-    for i in range(N): bm.faces.new([a[i], a[(i+1) % N], b[(i+1) % N], b[i]])
-bm.faces.new(rows[0]); bm.faces.new(rows[-1]); K.add('cappotto', bm, 'torso', R=cotone, skin=pelle)
-bm = bmesh.new(); prof = [(.14, 1.24), (.198, 1.235), (.214, 1.31), (.228, 1.392), (.212, 1.4), (.192, 1.35), (.14, 1.32)]; rows = []
-for r, y in prof: rows.append([bm.verts.new(B((r*math.sin(i/N*2*math.pi), y - .02*math.cos(i/N*2*math.pi), -.02 + r*.93*math.cos(i/N*2*math.pi)))) for i in range(N)])
-for a, b in zip(rows, rows[1:] + rows[:1]):
-    for i in range(N): bm.faces.new([a[i], a[(i+1) % N], b[(i+1) % N], b[i]])
-K.add('collo', bm, 'torso', R=lambda P, N, W: (np.stack([P[:, 0]*.86, np.clip(P[:, 1], 1.262, 1.325), P[:, 2]], 1), W*np.array([1, 0, 1, 0])))
-bm = bmesh.new(); cyl(bm, (0, 1.175, .172), .056, .035, 'z', seg=28); ell(bm, (0, 1.175, .188), (.04, .04, .02), 18, 10); K.add('bottone', bm, 'torso', W=(1, 0, 0, 0), sharp=40)
-# testa tonda e guance
-bm = bmesh.new(); ell(bm, (0, 1.6, -.02), (.238, .235, .215), 28, 22); path(bm, [(0, 1.5, .01, .228, .115, .185), (0, 1.425, .025, .165, .08, .15)]); ell(bm, (0, 1.485, .197), (.009, .008, .009)); path(bm, [(0, 1.4, -.02, .08, .05, .08), (0, 1.24, -.02, .08, .05, .08)]); K.add('testa', bm, 'head', vox=.012, smooth=5, tris=4200, mat=1)
-# capelli: schegge curve raccolte per colore; ogni colore pesca da un pannello dipinto della tavola (vista di fianco)
-def lock(bm, pts, w, t):
-    n = 8; P = [Vector(p) for p in pts]; ring = []; bez = lambda u: (1-u)**2*P[0] + 2*u*(1-u)*P[1] + u*u*P[2]; cen = Vector((0, 1.6, -.05))
-    for i in range(n):
-        u = i/(n-1); p = bez(u); d = (bez(min(1, u+.02)) - bez(max(0, u-.02))).normalized(); out = (p - cen).normalized(); side = d.cross(out).normalized(); out = side.cross(d).normalized(); k = (1 - u**2.4)*(.72+.55*math.sin(math.pi*min(1, u*1.25))) + .012
-        ring.append([bm.verts.new(B(p + side*w*k*a + out*t*k*b)) for a, b in ((1, 0), (.55, .75), (0, 1), (-.55, .75), (-1, 0), (0, -.7))])
-    for a, b in zip(ring, ring[1:]):
-        for j in range(6): bm.faces.new([a[j], a[(j+1) % 6], b[(j+1) % 6], b[j]])
-    bm.faces.new(ring[0]); bm.faces.new(ring[-1])
-# indaco, viola, celeste, ciano, chiaro
-TINTE = [(834, 134), (818, 170), (870, 180), (772, 212), (764, 124)]; G = [bmesh.new() for _ in TINTE]
-def tinta(i):
-    cx, cy = (755-TINTE[i][0])/400, (885-TINTE[i][1])/400
-    return lambda P, N, W: (np.stack([P[:, 0], cy + (P[:, 1]-P[:, 1].mean())*.05, cx + (P[:, 2]-P[:, 2].mean())*.05], 1), W*0 + np.array([0, 1, 0, 0]))
-bm = bmesh.new(); ell(bm, (0, 1.63, -.068), (.264, .248, .203), 30, 22); K.add('nuca', bm, 'head', R=tinta(0)); q = 0
-def sul(az, el, k=1): c = math.cos(el); return Vector((.262*k*c*math.sin(az), 1.635 + .25*k*math.sin(el), -.06 + .215*k*c*math.cos(az)))
-for el, n, off, lo, L in ((1.2, 7, .2, 0, .22), (.8, 11, 0, .85, .23), (.42, 13, .24, 1.12, .22), (.05, 14, 0, 1.3, .2), (-.3, 13, .24, 1.55, .18), (-.62, 11, 0, 1.9, .13)):
-    for i in range(n):
-        az = (i/n*2*math.pi + off + math.pi) % (2*math.pi) - math.pi
-        if abs(az) < lo: continue
-        a = sul(az, el, .93); o = (a - Vector((0, 1.6, -.06))).normalized(); s = 1 if az > 0 else -1; az2 = az + s*.28*(abs(az) < 2.7); giu = sul(az2, el - L*3.1, 1.0); v = .9 + .2*((i*7+3) % 5)/4
-        b = sul(az2, el - L*1.5, 1.2); c = giu + Vector((giu.x*.34, .035, (giu.z+.06)*.3 - .045))*v; lock(G[(i*2 + q) % 5], [a, b, c], .082, .026); q += 1
-for i, (x0, x1, y1, w) in enumerate(((-.13, -.232, 1.6, .056), (-.095, -.17, 1.665, .064), (-.045, -.09, 1.69, .062), (.015, -.005, 1.645, .06), (.06, .085, 1.69, .062), (.11, .165, 1.66, .064), (.14, .232, 1.595, .056))): lock(G[(i*3+1) % 5], [(x0*.7, 1.86, .02), (x0*1.15, 1.87, .185), (x1, y1, .2 - abs(x1)*.42)], w, .024)
-for s in (1, -1): lock(G[(1+s) % 5], [(s*.2, 1.72, .05), (s*.275, 1.6, .09), (s*.235, 1.45, .075)], .045, .026); lock(G[(3+s) % 5], [(s*.21, 1.7, 0), (s*.31, 1.58, .02), (s*.29, 1.44, .0)], .05, .028)
-for i, g in enumerate(G): K.add('ciocche%d' % i, g, 'head', R=tinta(i), sharp=50)
-# tre ciuffi mobili, eredi della cresta di Sciro
-for i, (p, w, t) in enumerate((([(.01, 1.84, -.03), (.03, 1.99, -.05), (-.1, 1.985, -.2)], .062, 2), ([(.09, 1.82, -.08), (.17, 1.96, -.12), (.2, 1.93, -.29)], .055, 0), ([(-.09, 1.82, -.08), (-.18, 1.94, -.12), (-.21, 1.9, -.3)], .055, 1))):
-    bm = bmesh.new(); lock(bm, p, w, .028); J['c%d' % i] = ['head', *p[0], 0]; K.add('ciuffo%d' % i, bm, 'c%d' % i, R=tinta(t), sharp=50)
-# maniche imbottite, muffole, calzoni e stivali
-def manica(s, x0, y0, dx, dy):  # lontano dal contorno dipinto
-    def f(P, N, W): u = np.maximum(.02, (P[:, 0]*s-x0)*dx + (P[:, 1]-y0)*dy); q = (P[:, 1]-y0)*dx - (P[:, 0]*s-x0)*dy; return np.stack([s*(x0+u*dx-q*.6*dy), y0+u*dy+q*.6*dx, P[:, 2]], 1), W*np.array([1, 0, 1, 0])
-    return f
-def muffola(s, x, y): return lambda P, N, W: (np.stack([s*.507 + (P[:, 0]-s*x)*.12, 1.3 + (P[:, 1]-y)*.12, P[:, 2]], 1), W*0 + np.array([1, 0, 0, 0]))
-for n, s in (('L', 1), ('R', -1)):
-    for o, e, m, (x0, y0), (x1, y1), (x2, y2) in (('omero', 'avanti', 'muffola', (.17, 1.16), (.33, 1.228), (.5, 1.3)), ('omeroB', 'avantiB', 'muffolaB', (.2, .935), (.36, .885), (.535, .83))):
-        b1, b2 = ('a', 'e') if o == 'omero' else ('b', 'f'); dx, dy = x2-x1, y2-y1; L = math.hypot(dx, dy); dx, dy = dx/L, dy/L; mf = manica(s, x0, y0, dx, dy); r = .088 if o == 'omero' else .08
-        bm = bmesh.new(); path(bm, [(s*(x0-.03), y0-.01, -.03, r*.98, r*.98, r), (s*x1, y1, -.03, r, r, r)], .014); K.add(o+n, bm, b1+n, vox=.012, smooth=3, tris=900, R=mf)
-        bm = bmesh.new(); path(bm, [(s*x1, y1, -.03, r, r, r), (s*(x1+dx*.045), y1+dy*.045, -.03, r*1.08, r*1.08, r*1.08), (s*(x1+dx*.075), y1+dy*.075, -.03, r*1.05, r*1.05, r*1.05)], .012); K.add(e+n+'m', bm, b2+n, vox=.012, smooth=3, tris=900, R=mf)
-        hx, hy = x1+dx*.155, y1+dy*.155; bm = bmesh.new(); ell(bm, (s*hx, hy, -.03), (.082, .082, .075), 20, 14); ell(bm, (s*(hx-dy*.05), hy+dx*.05, .03), (.034, .034, .036), 12, 8); path(bm, [(s*(x1+dx*.07), y1+dy*.07, -.03, .062, .062, .062), (s*hx, hy, -.03, .066, .066, .066)], .02); K.add(e+n, bm, b2+n, vox=.011, smooth=3, tris=1000, R=muffola(s, hx, hy))
-        bm = bmesh.new()
-        for z in (-.075, -.03, .015): spike(bm, (s*(hx+dx*.055), hy+dy*.055, z), (s*(hx+dx*.135), hy+dy*.135, -.03+(z+.03)*1.35), .024, 10)
-        K.add('artigli_'+b2+n, bm, b2+n, mat=2, sharp=70)
-    bm = bmesh.new(); path(bm, [(s*.14, .5, -.02, .1, .08, .115), (s*.165, .34, -.02, .125, .08, .135), (s*.17, .27, -.02, .128, .06, .14), (s*.175, .235, -.02, .1, .03, .11)], .018); K.add('coscia'+n, bm, 'l'+n, vox=.013, smooth=3, tris=1300)
-    bm = bmesh.new(); path(bm, [(s*.19, .25, -.03, .092, .05, .1), (s*.2, .12, -.03, .1, .08, .105)], .016); path(bm, [(s*.2, .085, -.03, .105, .075, .105), (s*.212, .08, .1, .128, .078, .11), (s*.215, .07, .17, .125, .066, .1)], .016); K.add('stinco'+n, bm, 'k'+n, vox=.012, smooth=2, tris=1700)
-    bm = bmesh.new()
-    for dx in (-.078, 0, .078): spike(bm, (s*(.215+dx), .058, .23-abs(dx)*.3), (s*(.215+dx*1.12), .018, .325-abs(dx)*.35), .032, 10)
+    # orecchie: guscio di pelo, incavo chiaro, ciuffetti alla base
+    Q = Pelo(); Q.ciocca(bez((s*.14, 2.13, -.06), (s*.225, 2.33, -.07), (s*.265, 2.55, -.1)), .105, .034, (s*.18, 2.3, -.6), 9, .3, 1); Q.ciocca(bez((s*.15, 2.17, -.028), (s*.215, 2.32, -.03), (s*.25, 2.47, -.07)), .062, .016, (s*.18, 2.3, -.6), 8, 2, 1)
+    for k in range(3): Q.ciocca(bez((s*(.1+.045*k), 2.16, -.01), (s*(.13+.045*k), 2.24, .015), (s*(.15+.05*k), 2.3+.02*k, -.01)), .026, .012, (s*.18, 2.2, -.5), 6, .95)
+    K.add('orecchio'+n, Q.bm, 'o'+n, R=Q.R(), sharp=55, mat=3)
+    # braccia: tratto di straccio e pelle dalla tavola, avambraccio di pelo, zampa con artigli
+    def tav(z, s=s):  # braccia fasciate: si usa il disegno delle bende degli stinchi
+        def f(P, N, W): u = (P[:, 0]*s-SP[0])*DX + (P[:, 1]-SP[1])*DY; q = (P[:, 1]-SP[1])*DX - (P[:, 0]*s-SP[0])*DY; return np.stack([s*(.245 + np.clip(q*.6, -.05, .05)), .15 + .18*np.abs((u*.8/.18) % 2 - 1), P[:, 2]], 1), W*np.array([1, 0, 1, 0])
+        return f
+    tubo = lambda bm, z, *L: path(bm, [(*P2(u, s), z, r, r, r) for u, r in L], .013)
+    bm = bmesh.new(); tubo(bm, .115, (-.02, .085), (.08, .082), (.15, .074), (.18, .06), (OM, .056)); K.add('omero'+n, bm, 'a'+n, vox=.011, smooth=2, tris=1000, R=tav(.115))
+    bm = bmesh.new(); tubo(bm, -.17, (-.02, .085), (.08, .082), (.15, .072), (ME, .058)); K.add('omeroB'+n, bm, 'b'+n, vox=.011, smooth=2, tris=1000, R=tav(-.17))
+    bm = bmesh.new(); tubo(bm, -.17, (ME, .058), (ME*1.5, .057), (2*ME, .056)); K.add('medio'+n, bm, 'm'+n, vox=.011, smooth=2, tris=800, R=lambda P, N, W, g=tav(-.17): g(P, N, W))
+    for nome, o, z, u0, k in (('avanti', 'e', .115, OM, 1), ('avantiB', 'f', -.17, 2*ME, 1.08)):
+        Q = Pelo(); d = Vector((s*DX, DY, 0)); e1 = Vector((-DY*s, DX, 0)) if s > 0 else Vector((DY, DX, 0)); e2 = Vector((0, 0, 1)); c0 = Vector((*P2(u0, s), z))
+        path(Q.bm, [(*(c0 + d*.0), .05, .05, .05), (*(c0 + d*.08*k), .066*k, .066*k, .066*k), (*(c0 + d*.2*k), .062*k, .062*k, .062*k)], .03); m = c0 + d*.265*k; ell(Q.bm, m, (.084*k, .078*k, .088*k), 16, 12)
+        for r, (u, L, ap) in enumerate(((-.035, .13, .055), (.03, .14, .06), (.095, .14, .058), (.155, .12, .046))):
+            for i in range(8):
+                a = (i + .5*(r % 2))/8*tau; v = e1*math.cos(a) + e2*math.sin(a); b = c0 + d*(u*k); q = rng.uniform(.85, 1.2); Q.ciocca(bez(b + v*.034, b + d*L*.5 + v*(.06+ap*.45)*k, b + d*L*q*k + v*(.055+ap)*k), .042*k, .016, b + d*L*.4, 6, rng.random()*.8)
+        for i, a in enumerate((-.062, -.021, .021, .062)): c = m + d*.062*k + e2*a*k*.98 + e1*(.006 if abs(a) < .03 else -.006); ell(Q.bm, c, (.031*k, .031*k, .031*k), 10, 8)
+        ell(Q.bm, m + e1*-.055 + e2*.055 + d*-.0, (.033, .036, .033), 10, 8); K.add(nome+n, Q.bm, o+n, R=Q.R(), sharp=55, mat=3); bm = bmesh.new()
+        for a in (-.062, -.021, .021, .062):  # artigli ricurvi
+            c = m + d*.08*k + e2*a*k; blade(bm, c, c + d*.075*k - e1*.012 + e2*a*.12, .02, .022, e2, .4, .9); blade(bm, c + d*.045*k - e1*.006, c + d*.12*k - e1*.055 + e2*a*.2, .018, .019, e2, .3, .95)
+        c = m - e1*.06 + e2*.06; blade(bm, c, c + d*.08 - e1*.045, .017, .018, e2); K.add('artigli_'+o+n, bm, o+n, mat=2, sharp=70)
+    # calzoni logori e fasce
+    bm = bmesh.new(); path(bm, [(s*.15, .78, -.02, .11, .08, .12), (s*.2, .6, -.02, .132, .08, .14), (s*.215, .49, -.02, .142, .06, .15), (s*.225, .425, -.02, .105, .035, .11)], .018); K.add('coscia'+n, bm, 'l'+n, vox=.013, smooth=3, tris=1300)
+    bm = bmesh.new(); path(bm, [(s*.232, .42, -.02, .086, .04, .09), (s*.24, .25, -.02, .078, .06, .08), (s*.25, .12, -.03, .08, .07, .084)], .016); path(bm, [(s*.258, .075, -.04, .088, .066, .09), (s*.27, .066, .07, .1, .062, .09), (s*.276, .052, .15, .092, .048, .075)], .015); K.add('stinco'+n, bm, 'k'+n, vox=.011, smooth=2, tris=1900); bm = bmesh.new()
+    for dx in (-.055, 0, .055): blade(bm, (s*(.276+dx), .045, .2-abs(dx)*.35), (s*(.278+dx*1.2), .008, .285-abs(dx)*.4), .016, .015, (1, 0, 0), .35, .9)
     K.add('unghie'+n, bm, 'k'+n, mat=2, sharp=70)
 K.save()

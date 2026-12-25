@@ -1,5 +1,5 @@
 {
- "totale": 105600,
+ "totale": 110400,
  "voci": [
   {
    "names": [
@@ -89,6 +89,13 @@
    "names": [
     "tegole",
     "intonaco"
+   ],
+   "used": 4800
+  },
+  {
+   "names": [
+    "scheggia",
+    "scheggia_v"
    ],
    "used": 4800
   },
