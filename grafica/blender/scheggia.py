@@ -87,8 +87,8 @@ for n, s in (('L', 1), ('R', -1)):
         def f(P, N, W): u = (P[:, 0]*s-SP[0])*DX + (P[:, 1]-SP[1])*DY; q = (P[:, 1]-SP[1])*DX - (P[:, 0]*s-SP[0])*DY; return np.stack([s*(.245 + np.clip(q*.6, -.05, .05)), .15 + .18*np.abs((u*.8/.18) % 2 - 1), P[:, 2]], 1), W*np.array([1, 0, 1, 0])
         return f
     tubo = lambda bm, z, *L: path(bm, [(*P2(u, s), z, r, r, r) for u, r in L], .013)
-    bm = bmesh.new(); tubo(bm, .115, (-.02, .085), (.08, .082), (.15, .074), (.18, .06), (OM, .056)); K.add('omero'+n, bm, 'a'+n, vox=.011, smooth=2, tris=1000, R=tav(.115))
-    bm = bmesh.new(); tubo(bm, -.17, (-.02, .085), (.08, .082), (.15, .072), (ME, .058)); K.add('omeroB'+n, bm, 'b'+n, vox=.011, smooth=2, tris=1000, R=tav(-.17))
+    bm = bmesh.new(); tubo(bm, .115, (.01, .058), (.09, .076), (.15, .074), (.18, .06), (OM, .056)); K.add('omero'+n, bm, 'a'+n, vox=.011, smooth=2, tris=1000, R=tav(.115))
+    bm = bmesh.new(); tubo(bm, -.17, (.01, .058), (.09, .076), (.15, .072), (ME, .058)); K.add('omeroB'+n, bm, 'b'+n, vox=.011, smooth=2, tris=1000, R=tav(-.17))
     bm = bmesh.new(); tubo(bm, -.17, (ME, .058), (ME*1.5, .057), (2*ME, .056)); K.add('medio'+n, bm, 'm'+n, vox=.011, smooth=2, tris=800, R=lambda P, N, W, g=tav(-.17): g(P, N, W))
     for nome, o, z, u0, k in (('avanti', 'e', .115, OM, 1), ('avantiB', 'f', -.17, 2*ME, 1.08)):
         Q = Pelo(); d = Vector((s*DX, DY, 0)); e1 = Vector((-DY*s, DX, 0)) if s > 0 else Vector((DY, DX, 0)); e2 = Vector((0, 0, 1)); c0 = Vector((*P2(u0, s), z))
