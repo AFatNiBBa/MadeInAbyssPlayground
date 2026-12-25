@@ -60,6 +60,7 @@ const IK = {
       }
     }
     if (this.mira > .01 && lib && !this.held) { R.root.updateMatrixWorld(true); const S = j['a' + T].getWorldPosition(V()), q = h ? h.pos : G.camera.position.clone().addScaledVector(Cam.dir, 34), d = q.clone().sub(S); if (d.length() > .4) { if (!su && !j.torso.userData.g) { j.torso.rotation.y = lerp(j.torso.rotation.y, T === 'R' ? .15 : -.15, this.mira); j.torso.updateWorldMatrix(false, true); } IK.arto(j['a' + T], j['e' + T], BR[T], S.addScaledVector(d.normalize(), 2), V(0, -1, 0), this.mira); } }
+    const c = this.corda; if (c && lib) { R.root.updateMatrixWorld(true); const S = j['a' + c.arm].getWorldPosition(V()), d = c.pos.clone().sub(S); if (d.length() > .4) IK.arto(j['a' + c.arm], j['e' + c.arm], BR[c.arm], S.addScaledVector(d.normalize(), 2), V(0, -1, 0)); } // il braccio che regge la corda
   };
 
   PP.corpoSciro = function (dt) {
