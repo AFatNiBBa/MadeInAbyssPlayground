@@ -11,7 +11,7 @@ const IK = {
 { const PP = Player.prototype, BR = { L: V(BOCCA.x, BOCCA.y, 0), R: V(-BOCCA.x, BOCCA.y, 0) }, PIEDE = V(0, -.43, .02), an = PP.animate, dn = PP.drawHook;
   // punte degli arti di Sciro: il vertice più lontano dal giunto
   const PZ = {}; for (const chi of ['sciro', 'scheggia']) { const D = MODELLI[chi], Q = PZ[chi] = {}; for (const [n, m] of [['e', 'avanti'], ['f', 'avantiB'], ['k', 'stinco']]) for (const s of ['L', 'R']) { const J = D.J[n + s], P = b64(D.P[m + s].p, Float32Array); let b = null, d = 0; for (let i = 0; i < P.length; i += 3) { const v = V(P[i] - J[1], P[i + 1] - J[2], P[i + 2] - J[3]), l = v.length(); if (l > d) { d = l; b = v; } } Q[n + s] = b.applyAxisAngle(V(0, 0, 1), -J[4]); } }
-  const MIS = { h: .37, z: -.52, b: .5, f: 1, a: 1, torso: 1.2, testa: -.92 }; // misure dell'andatura a sei zampe; un corpo diverso le dà in rig.zampe
+  const MIS = { h: .37, z: -.52, b: .5, f: 1, a: 1, torso: 1.2, testa: -.92 }; // misure dell'andatura a sei zampe; un corpo diverso le dà in rig.zampe (fuori/avanti: correzione per a, b, l; gomito: quanto sporge)
   const ZAMPE = [['aL', 'eL', 1, .92, .5, 0, 0], ['bR', 'fR', -1, .82, -.16, 0, .42], ['lL', 'kL', 1, .8, -.98, 0, .62], ['aR', 'eR', -1, .92, .5, .5, .1], ['bL', 'fL', 1, .82, -.16, .5, .52], ['lR', 'kR', -1, .8, -.98, .5, .72]]; // giunti, lato, fuori, avanti, fase a trotto, fase a balzi
 
   // dove poggia un arto che si allunga da B lungo o, rispetto a una superficie di normale n
@@ -74,8 +74,8 @@ const IK = {
     const lib = lotta ? 1 : 0; for (const [a, e, s] of ZAMPE) if (!(lib && a[0] !== 'l')) { const g = a[0] === 'l'; mix(a, g ? -1.5 : -1.35, 0, s * (g ? .7 : .85)); mix(e, g ? 1.5 : -.8, 0, 0); } R.root.updateMatrixWorld(true);
     const n = z.n, f = z.f, x = V().crossVectors(n, f), B = z.R.clone().addScaledVector(n, K.b), up = UP.clone().applyQuaternion(R.root.quaternion), passo = z.pr ? R.root.position.clone().sub(z.pr) : V(); z.pr = R.root.position.clone();
     ZAMPE.forEach(([a, e, s, fuori, av, f1, f2], i) => {
-      z.w[i] = damp(z.w[i] ?? 1, lib && a[0] !== 'l' ? 0 : 1, 20, dt); const u = (z.fz + lerp(f1, f2, corsa > .5 ? 1 : 0)) % 1, st = u < .55, k = st ? u / .55 : (u - .55) / .45, dz = A * (st ? 1 - 2 * k : -1 + 2 * smooth(0, 1, k)), su = st ? 0 : Math.sin(k * Math.PI) * (.16 + .16 * m) * smooth(.4, 2, hs) * K.a, o = x.clone().multiplyScalar(s * (fuori * K.f - Math.abs(dz) * .2)).addScaledVector(f, av * K.a + dz), c = this.appoggio(B, o, n) || { p: z.R.clone().add(o), n }, T = c.p.clone().addScaledVector(c.n, .05 + su);
-      const p = z.T[i]; if (!p || p.distanceTo(T) > 3.5) z.T[i] = T; else p.add(passo).lerp(T, 1 - Math.exp(-(st ? 34 : 26) * dt)); const fu = x.clone().multiplyScalar(s); IK.arto(j[a], j[e], PZ[this.id][e], z.T[i], up.clone().multiplyScalar(a[0] === 'l' ? .9 : 1).addScaledVector(fu, .65).addScaledVector(f, a[0] === 'l' ? .35 : a[0] === 'a' ? -.25 : 0), q * z.w[i]);
+      z.w[i] = damp(z.w[i] ?? 1, lib && a[0] !== 'l' ? 0 : 1, 20, dt); const u = (z.fz + lerp(f1, f2, corsa > .5 ? 1 : 0)) % 1, st = u < .55, k = st ? u / .55 : (u - .55) / .45, dz = A * (st ? 1 - 2 * k : -1 + 2 * smooth(0, 1, k)), su = st ? 0 : Math.sin(k * Math.PI) * (.16 + .16 * m) * smooth(.4, 2, hs) * K.a, o = x.clone().multiplyScalar(s * (fuori * K.f * (K.fuori?.[a[0]] ?? 1) - Math.abs(dz) * .2)).addScaledVector(f, av * K.a + (K.avanti?.[a[0]] ?? 0) + dz), c = this.appoggio(B, o, n) || { p: z.R.clone().add(o), n }, T = c.p.clone().addScaledVector(c.n, .05 + su);
+      const p = z.T[i]; if (!p || p.distanceTo(T) > 3.5) z.T[i] = T; else p.add(passo).lerp(T, 1 - Math.exp(-(st ? 34 : 26) * dt)); const fu = x.clone().multiplyScalar(s); IK.arto(j[a], j[e], PZ[this.id][e], z.T[i], up.clone().multiplyScalar(a[0] === 'l' ? .9 : 1).addScaledVector(fu, a[0] === 'b' && K.gomito || .65).addScaledVector(f, a[0] === 'l' ? .35 : a[0] === 'a' ? -.25 : 0), q * z.w[i]);
     });
   };
 }

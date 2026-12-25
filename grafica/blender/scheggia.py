@@ -1,4 +1,4 @@
-# Scheggia: cucciola di lupo a quattro braccia, personaggio di prova. Misure dalla tavola scheggia (400 px = 1)
+# Scheggia: ragazza lupo di sedici anni a quattro braccia, personaggio di prova. Misure dalla tavola scheggia (400 px = 1)
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from kit import *
 from mathutils.kdtree import KDTree
 A = .594; DX, DY = math.sin(A), -math.cos(A); SP, OM, ME = (.21, 1.5), .25, .21  # direzione delle braccia nella tavola, spalla, lunghezze
@@ -30,7 +30,7 @@ or2 = lambda a: -.15*abs(math.cos(a))**3 + .035*abs(math.sin(a))**4 + dente(17, 
 giro(bm, [(.13, .12, 1.66, None, None), (.18, .165, 1.7, None, bav), (.21, .195, 1.725, None, bav), (.24, .222, 1.7, None, bav), (.228, .208, 1.668, None, None), (.264, .238, 1.645, None, None), (.25, .215, 1.625, None, None), (.29, .23, 1.598, gobbe(.2), None), (.325, .24, 1.54, gobbe(.34), None), (.34, .258, 1.47, gobbe(.36), or2), (.32, .24, 1.475, gobbe(.35), or2), (.29, .21, 1.54, gobbe(.3), None), (.15, .14, 1.62, None, None)], 68)
 K.add('scialle', bm, 'torso', R=lambda P, N, W: (np.stack([P[:, 0]*.88, np.minimum(P[:, 1] + .035*sm(1.55, 1.65, P[:, 1]), 1.735), P[:, 2]*.95], 1), W))
 # --- testa
-bm = bmesh.new(); ell(bm, (0, 1.99, -.02), (.228, .235, .212), 28, 22); path(bm, [(0, 1.9, .01, .22, .11, .186), (0, 1.825, .028, .16, .078, .15)]); ell(bm, (0, 1.868, .197), (.01, .009, .012)); path(bm, [(0, 1.8, -.02, .08, .05, .08), (0, 1.62, -.02, .08, .05, .08)]); K.add('testa', bm, 'head', vox=.012, smooth=5, tris=4200, mat=1)
+bm = bmesh.new(); ell(bm, (0, 1.99, -.02), (.226, .235, .212), 28, 22); path(bm, [(0, 1.9, .01, .212, .11, .186), (0, 1.84, .024, .165, .08, .158), (0, 1.79, .045, .095, .062, .122)]); ell(bm, (0, 1.868, .197), (.01, .009, .012)); path(bm, [(0, 1.8, -.02, .08, .05, .08), (0, 1.62, -.02, .08, .05, .08)]); K.add('testa', bm, 'head', vox=.012, smooth=5, tris=4200, mat=1)
 # --- pelo: ciocche affusolate. Ogni vertice porta (lungo la ciocca, di traverso, tinta) al posto della posizione sulla tavola
 class Pelo:
     def __init__(s): s.bm, s.D = bmesh.new(), []
@@ -106,4 +106,21 @@ for n, s in (('L', 1), ('R', -1)):
     bm = bmesh.new(); path(bm, [(s*.232, .42, -.02, .086, .04, .09), (s*.24, .25, -.02, .078, .06, .08), (s*.25, .12, -.03, .08, .07, .084)], .016); path(bm, [(s*.258, .075, -.04, .088, .066, .09), (s*.27, .066, .07, .1, .062, .09), (s*.276, .052, .15, .092, .048, .075)], .015); K.add('stinco'+n, bm, 'k'+n, vox=.011, smooth=2, tris=1900); bm = bmesh.new()
     for dx in (-.055, 0, .055): blade(bm, (s*(.276+dx), .045, .2-abs(dx)*.35), (s*(.278+dx*1.2), .008, .285-abs(dx)*.4), .016, .015, (1, 0, 0), .35, .9)
     K.add('unghie'+n, bm, 'k'+n, mat=2, sharp=70)
-K.save()
+# --- da bambina (misure della tavola) a sedicenne: gambe e busto più lunghi, testa più piccola, arti più lunghi e sottili
+Y = lambda y: np.interp(y, [-1, .1, .74, 1.2, 1.58, 1.72, 3], [-1, .1, 1.02, 1.52, 1.915, 2.05, 3.176]); RK = lambda y: np.interp(y, [1.45, 1.7], [1, .9]); J0 = {n: Vector(j[1:4]) for n, j in J.items()}
+def corpo(P): k = RK(P[:, 1]); return np.stack([P[:, 0]*k, Y(P[:, 1]), -.02 + (P[:, 2]+.02)*k], 1)
+def braccio(P, o, n, kl, kp): d = np.array([DX if o[-1] == 'L' else -DX, DY, 0]); q = P - np.array(J0[o]); u = q @ d; return np.array(n) + d*(u*kl)[:, None] + (q - u[:, None]*d)*kp
+J1 = {}
+for n in J:
+    b = n[:-1]; pa = J[n][0]
+    if b in 'emf' and len(n) == 2: J1[n] = braccio(np.array([J0[n]]), pa, J1[pa], 1.2, 1)[0]
+    else: J1[n] = corpo(np.array([J0[n]]))[0]
+def piega(nome, osso, P):
+    b = osso[:-1]
+    if len(osso) == 2 and b in 'abm': return braccio(P, osso, J1[osso], 1.2, .88)
+    if len(osso) == 2 and b in 'ef': return braccio(P, osso, J1[osso], 1.1, .9)
+    if len(osso) == 2 and b in 'lk': s = 1 if osso[1] == 'L' else -1; c = s*np.interp(P[:, 1], [.06, .42, .74], [.262, .218, .15]); return np.stack([c*.92 + (P[:, 0]-c)*.84, Y(P[:, 1]), -.02 + (P[:, 2]+.02)*.88], 1)
+    return corpo(P)
+for n in ('kL', 'kR', 'lL', 'lR'): J1[n][0] *= .92
+for n, j in J.items(): j[1:4] = [float(v) for v in J1[n]]
+K.piega = piega; K.save()

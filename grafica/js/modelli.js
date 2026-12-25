@@ -14,8 +14,8 @@ const PESI = { ottone: { gonna: [1, 0, 1, 0], busto: [1, 0, 1, 0], collo: [1, 0,
 const VOLTI = {
   ottone: `vec2 u=vec2((512.+vR.x*4600.)/1024.,1.-(460.-(vR.y-2.605)*3600.)/1024.);vec3 pelle=texture2D(tP,vec2(.5,.62)).rgb;vec4 t=texture2D(tP,clamp(u,.01,.99));float bo=smoothstep(.095,.108,abs(vR.x))+step(vR.z,.03)+smoothstep(2.482,2.472,vR.y);t.rgb=mix(t.rgb,pelle,clamp(bo,0.,1.))*1.06;t.rgb=mix(t.rgb,vec3(.1,.032,.05),smoothstep(-.005,-.02,vR.z)*step(2.5,vR.y));`,
   // uB = apertura degli occhi
-  scheggia: `vec2 k=vec2(vR.x*2550.,515.-(vR.y-1.925)*2550.);vec3 pelle=texture2D(tP,vec2(.5,.9)).rgb;vec4 t=texture2D(tP,vec2(clamp((512.+k.x)/1024.,.01,.99),1.-clamp(k.y/1024.,.01,.99)));float ax=abs(k.x);
-    if(uB<.99){vec2 e=vec2((ax-301.)/150.,(515.-k.y)/135.);float lid=mix(-.75,1.1,uB)-e.x*e.x*mix(-.3,.7,uB),in1=step(abs(e.x),1.)*step(-1.03,e.y)*step(e.y,1.12);t.rgb=mix(t.rgb,pelle*vec3(.93,.86,.84),in1*max(step(lid,e.y),step(uB,.3)));t.rgb=mix(t.rgb,vec3(.03,.012,.012),smoothstep(.13,.08,abs(e.y-lid))*smoothstep(1.,.93,abs(e.x)));}t.rgb=mix(t.rgb,pelle,step(vR.z,.02))*1.05;`
+  scheggia: `vec2 k=vec2(vR.x*2700.,450.-(vR.y-1.925)*2700.);vec3 pelle=texture2D(tP,vec2(.5,.9)).rgb;vec4 t=texture2D(tP,vec2(clamp((512.+k.x)/1024.,.01,.99),1.-clamp(k.y/1024.,.01,.99)));float ax=abs(k.x);
+    if(uB<.99){vec2 e=vec2((ax-280.)/148.,(430.-k.y)/112.);float lid=mix(-.75,1.1,uB)-e.x*e.x*mix(-.3,.7,uB),in1=step(abs(e.x),1.)*step(-1.03,e.y)*step(e.y,1.12);t.rgb=mix(t.rgb,pelle*vec3(.95,.89,.87),in1*max(step(lid,e.y),step(uB,.3)));t.rgb=mix(t.rgb,vec3(.03,.012,.012),smoothstep(.13,.08,abs(e.y-lid))*smoothstep(1.,.93,abs(e.x)));}t.rgb=mix(t.rgb,pelle,step(vR.z,.02))*1.2;`
 };
 const _gm = {};
 function geoModello(nome, parte) {
@@ -25,7 +25,7 @@ function geoModello(nome, parte) {
   if (parte === 'guscio' || parte === 'bordo') for (let i = 0; i < n; i++) if (P[i * 3 + 2] < -1 && N[i * 3 + 2] < -.4) { W.set([0, 1, 0, 0], i * 4); A[i * 3 + 1] = 1.35 + (P[i * 3 + 1] - .9) * .6; A[i * 3 + 2] = P[i * 3] * .6 - .1; }
   if (parte === 'corna') for (let i = 0; i < n; i++) { const sx = Math.sign(P[i * 3]), cx = sx * 1.72 - P[i * 3], cy = 1.75 - P[i * 3 + 1], c = (cx * N[i * 3] + cy * N[i * 3 + 1]) / Math.hypot(cx, cy) > .45; A[i * 3] = c ? sx * .3 : sx * 3.2; A[i * 3 + 1] = c ? -.72 : .09; }
   if (parte === 'volto') for (let i = 0; i < n; i++) { const v = V(P[i * 3], (P[i * 3 + 1] - 2.62) * .55, P[i * 3 + 2] + .04).normalize(); N[i * 3] = v.x; N[i * 3 + 1] = v.y; N[i * 3 + 2] = v.z; }
-  if (parte === 'testa' && nome === 'scheggia') for (let i = 0; i < n; i++) { const v = V(P[i * 3], (P[i * 3 + 1] - 1.96) * .5, P[i * 3 + 2] + .08).normalize(); N[i * 3] = v.x; N[i * 3 + 1] = v.y; N[i * 3 + 2] = v.z; }
+  if (parte === 'testa' && nome === 'scheggia') for (let i = 0; i < n; i++) { const v = V(A[i * 3], (A[i * 3 + 1] - 1.96) * .5, A[i * 3 + 2] + .08).normalize(); N[i * 3] = v.x; N[i * 3 + 1] = v.y; N[i * 3 + 2] = v.z; }
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('sn', new THREE.BufferAttribute(S, 3)); g.setAttribute('aR', new THREE.BufferAttribute(A, 3)); g.setAttribute('aN', new THREE.BufferAttribute(N, 3)); g.setAttribute('aW', new THREE.BufferAttribute(W, 4)); g.setIndex(new THREE.BufferAttribute(b64(d.i, Uint16Array), 1));
   if (d.si) { g.setAttribute('skinIndex', new THREE.BufferAttribute(b64(d.si, Uint8Array), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(b64(d.sw, Uint8Array), 4, true)); } return _gm[id] = g;
 }
@@ -40,7 +40,7 @@ function matTavola(R, nome, volto, o = {}) {
 let _olP; const olPelo = () => { if (!_olP) { _olP = olMat(); _olP.uniforms.c = { value: new THREE.Color(0x0c1326) }; } return _olP; };
 function matPelo(R) {
   const m = R.mat(0xffffff);
-  m.onBeforeCompile = s => { RIM(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aR;varying vec3 vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=aR;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vR;').replace('#include <map_fragment>', `float fi=sin(vR.y*7.+vR.z*40.+vR.x*2.5),ti=fract(vR.z*7.3);vec3 pe=mix(vec3(.020,.028,.052),mix(vec3(.045,.070,.130),vec3(.075,.110,.170),ti),smoothstep(.0,.75,vR.x));pe*=.86+.22*smoothstep(-.1,.5,fi);pe=mix(pe,vec3(.50,.49,.50),step(.68,vR.z)*smoothstep(.5,.8,vR.x+.08*fi));if(vR.z>1.5)pe=mix(vec3(.30,.17,.15),vec3(.52,.42,.38),abs(vR.y));diffuseColor.rgb*=pe;`); };
+  m.onBeforeCompile = s => { RIM(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aR;varying vec3 vR;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=aR;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vR;').replace('#include <map_fragment>', `float fi=sin(vR.y*7.+vR.z*40.+vR.x*2.5),ti=step(.5,fract(vR.z*7.3)),de=abs(fract(vR.y*2.5+vR.z*9.)-.5);vec3 pe=mix(vec3(.030,.046,.125),mix(vec3(.052,.092,.235),vec3(.070,.125,.290),ti),smoothstep(.10,.13,vR.x+.05*fi));float lu=smoothstep(.0,.015,.055-abs(vR.x-.36+de*.12))*step(vR.z,.95);pe=mix(pe,vec3(.22,.36,.62),lu*.75);pe=mix(pe,vec3(.62,.62,.68),step(.64,vR.z)*smoothstep(.0,.03,vR.x-.5-de*.35));if(vR.z>1.5)pe=mix(vec3(.30,.17,.15),vec3(.52,.42,.38),abs(vR.y));diffuseColor.rgb*=pe;`); };
   m.customProgramCacheKey = () => 'pelo'; return m;
 }
 function monta(nome, scala = 1, salta = []) { // scheletro + pezzi; R.x = perni che la posa non tocca
@@ -80,16 +80,16 @@ CHARS.sciro.build = buildSciro = function () {
   R.vivo = (p, dt) => { const v = p.atk || p.leaping ? 1 : p.gallop ? .45 : .08 + .05 * Math.sin(G.time * 2); R.apre = damp(R.apre, v, v > R.apre ? 22 : 5, dt); for (const [i, c] of R.cresta.entries()) c.g.rotation.set(R.apre * (.55 - i * .03) + Math.sin(G.time * 3 + i) * .015, 0, -c.s * R.apre * .38); };
   R.rest = { aL: [-.15, 0, .5], aR: [-.15, 0, -.5], bL: [-.3, 0, .22], bR: [-.3, 0, -.22], eL: [-.6], eR: [-.6], fL: [-.75], fR: [-.75] }; return R;
 };
-// ---------- Scheggia: mosse e movimento di Sciro (tipo), corpo da cucciola di lupo ----------
-CHARS.scheggia = { ...CHARS.sciro, tipo: 'sciro', name: 'Scheggia', role: 'Cucciola selvaggia · prova', color: 0x7fa8ff, desc: 'Cresciuta da sola dove la città finisce e comincia il bosco. Quattro braccia, un mantello di stracci cuciti a mano e pochissima voglia di farsi pettinare.' };
+// ---------- Scheggia: mosse e movimento di Sciro (tipo), corpo da ragazza lupo ----------
+CHARS.scheggia = { ...CHARS.sciro, tipo: 'sciro', name: 'Scheggia', role: 'Ragazza lupo · prova', color: 0x7fa8ff, desc: 'Cresciuta da sola dove la città finisce e comincia il bosco. Quattro braccia, un mantello di stracci cuciti a mano e pochissima voglia di farsi pettinare.' };
 CHARS.scheggia.build = function () {
-  const R = monta('scheggia', .86), pz = R.pose, j = R.j, x = R.x, h0 = j.hips.position.y, ciuffi = [0, 1, 2].map(i => x['c' + i]); j.hips.userData.y = h0; R.apre = 0; R.zampe = { h: .5, z: -.25, b: .42, f: .5, a: .5, torso: 1.42, testa: -1.15 };
+  const R = monta('scheggia', .86), pz = R.pose, j = R.j, x = R.x, h0 = j.hips.position.y, ciuffi = [0, 1, 2].map(i => x['c' + i]); j.hips.userData.y = h0; R.apre = 0; R.zampe = { h: .5, z: -.25, b: .42, f: .5, a: .5, torso: 1.42, testa: -1.15, fuori: { a: .8, b: 1.6 }, avanti: { a: .3, b: -.05 }, gomito: 1.6 };
   const bocca = new THREE.Group(); bocca.position.set(0, -.004, .012); j.jaw.add(bocca); const b = new THREE.Mesh(GEO.sph, new THREE.MeshBasicMaterial({ color: 0x5a1a22 })); b.scale.set(.036, .032, .014); bocca.add(b); for (const s of [-1, 1]) { const d = new THREE.Mesh(GEO.cone, new THREE.MeshBasicMaterial({ color: 0xfffaf0 })); d.scale.set(.009, .022, .006); d.position.set(s * .018, .018, .013); d.rotation.x = Math.PI; bocca.add(d); }
   R.pose = function (P, dt, l) {
     const quad = P.torso?.[0] > 1.05 && P.kL?.[0] === .35 && P.head?.[0] === -1.05; j.hips.userData.y = h0 - (quad ? .2 : 0); if (quad) { P.torso[0] -= .4; P.head = [-.7]; for (const n of ['aL', 'aR', 'bL', 'bR']) P[n][0] += .3; }
     for (const n of ['lL', 'lR']) if (P[n]) P[n][0] = clamp(P[n][0], -.85, .85);
     // braccia dietro: a riposo il primo tratto va indietro e in fuori, il secondo riporta la mano davanti; quando colpiscono si distendono
-    for (const s of ['L', 'R']) { const b = P['b' + s], q = s === 'L' ? 1 : -1; if (!b) continue; const w = quad ? .55 : smooth(-.55, -1.3, b[0]); b[0] += .75 * (1 - w); b[2] = q * Math.max(q * (b[2] || 0), .5 - .25 * w); P['m' + s] = [lerp(-1.45, -.12, w)]; }
+    for (const s of ['L', 'R']) { const b = P['b' + s], q = s === 'L' ? 1 : -1; if (!b) continue; const w = quad ? .55 : smooth(-.55, -1.3, b[0]); b[0] += .75 * (1 - w); b[2] = q * Math.max(q * (b[2] || 0), .95 - .6 * w); P['m' + s] = [lerp(-1.45, -.12, w)]; }
     pz.call(this, P, dt, l);
   };
   let bt = 2, or = 1, tw = 0; const qi = new THREE.Quaternion(), E = new THREE.Euler(), I0 = new THREE.Quaternion();
@@ -102,7 +102,7 @@ CHARS.scheggia.build = function () {
     if ((or -= dt) < 0) { or = rand(1.2, 4); tw = 1; } tw = damp(tw, 0, 7, dt); for (const [n, s] of [['oL', 1], ['oR', -1]]) x[n].rotation.set(-R.apre * .55, 0, -s * R.apre * .3 + (s > 0 ? 1 : .4) * Math.sin(t * 38) * tw * .16);
     if ((bt -= dt) < -.16) bt = rand(1.4, 4); BATTITO.value = bt < 0 ? Math.max(.06, Math.abs(bt + .08) / .08) : 1; const a = clamp(j.jaw.rotation.x * 1.5); bocca.visible = a > .12; bocca.scale.set(.75 + a * .5, .6 + a * .6, 1);
   };
-  R.rest = { aL: [-.45, 0, .36], aR: [-.45, 0, -.36], bL: [.6, 0, .66], bR: [.6, 0, -.66], mL: [-1.45], mR: [-1.45], eL: [-1.15], eR: [-1.15], fL: [-.45], fR: [-.45] }; return R;
+  R.rest = { aL: [-.45, 0, .36], aR: [-.45, 0, -.36], bL: [.6, 0, .95], bR: [.6, 0, -.95], mL: [-1.45], mR: [-1.45], eL: [-1.15], eR: [-1.15], fL: [-.45], fR: [-.45] }; return R;
 };
 // ---------- creature ----------
 buildLanternaio = function () {

@@ -62,7 +62,9 @@ class Kit:
             key = np.concatenate([vi[:, None], np.round(nr*50).astype(int)], 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); P = g(co[vi[first]]); N = g(nr[first]); S = g(vn[vi[first]]); I = inv.ravel().astype(np.uint16); assert len(P) < 65536
             Rr, Ww = P, np.tile(np.array(W, float), (len(P), 1))
             if RF: r = RF(P, N, Ww); Rr, Ww = r if isinstance(r, tuple) else (r, Ww)
+            P0 = P  # piega: proporzioni cambiate dopo il disegno (pittura e pesi restano sulle misure della tavola)
+            if hasattr(s, 'piega'): P = s.piega(o.name, bone, P0); RF = 1
             e = lambda a, t: base64.b64encode(np.ascontiguousarray(a).astype(t).tobytes()).decode(); d = dict(b=bone, mat=mat, p=e(P, '<f4'), r=e(Rr, '<f4') if RF else 0, w=e(np.round(Ww*100), 'u1'), n=e(np.round(N*127), 'i1'), s=e(np.round(S*127), 'i1'), i=e(I, '<u2'))
-            if skin: idx, w = skin(P); d['si'] = e(idx, 'u1'); d['sw'] = e(np.round(w*255), 'u1')
+            if skin: idx, w = skin(P0); d['si'] = e(idx, 'u1'); d['sw'] = e(np.round(w*255), 'u1')
             out[o.name] = d; tot += len(I)//3; print(o.name, len(I)//3, P.min(0).round(2), P.max(0).round(2))
         open(os.path.join(D, '..', 'js', 'm_' + s.name + '.js'), 'w').write('(window.MODELLI||(window.MODELLI={})).' + s.name + '=' + json.dumps(dict(J=s.J, P=out, **({'ossa': s.ossa} if hasattr(s, 'ossa') else {}))) + ';'); print(s.name, 'triangoli', tot)
