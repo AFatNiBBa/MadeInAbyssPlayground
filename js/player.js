@@ -10,7 +10,7 @@ const yawQ = y => new THREE.Quaternion().setFromAxisAngle(UP, y);
 
 class Player {
   constructor(id) {
-    this.id = id; this.def = CHARS[id]; this.rig = this.def.build(); G.scene.add(this.rig.root); this.pos = V(0, 0, 0); this.vel = V(); this.hw = .55; this.h = 2.1;
+    this.id = id; this.def = CHARS[id]; this.tipo = this.def.tipo || id; /* tipo: di chi usa mosse e movimento */ this.rig = this.def.build(); G.scene.add(this.rig.root); this.pos = V(0, 0, 0); this.vel = V(); this.hw = .55; this.h = 2.1;
     this.maxhp = this.hp = this.def.hp; this.en = 100; this.face = 0; this.mode = 'norm'; this.cd = {}; this.jumps = 2; this.phase = 0; this.inv = 0; this.dashT = 0; this.combo = 0; this.comboT = 0; this.tick = 0; this.hurtT = 0; this.airT = 0; this.stepT = 0; this.blade = 0; this.aimT = 0; this.stickT = 0; this.side = 1; this.slowed = 0; this.lunge = 0;
     this.up = UP.clone(); this.atk = null; this.tiro = 'R'; this.m = { dmg: 1, cd: 1, en: 1, spd: 1, steal: 0, beam: 1, crit: .06 };
     if (id === 'brina') { this.chains = { L: new Chain(), R: new Chain() }; const r = this.hookRig = new Rig(); this.hookM = r.root; anchorMesh(r, r.root, r.mat(0x5d7488), 1.3); this.hookM.visible = false; G.scene.add(r.root); { const q = new Rig(); anchorMesh(q, q.root, q.mat(0x5d7488), 1.3); this.cordaM = q.root; q.root.visible = false; G.scene.add(q.root); } this.corda = null; this.spinM = []; for (let i = 0; i < 2; i++) { const q = new Rig(); anchorMesh(q, q.root, q.mat(0x5d7488), 1.5); q.root.visible = false; G.scene.add(q.root); this.spinM.push(q.root); } this.hook = null; this.held = null; }
@@ -46,7 +46,7 @@ class Player {
   update(dt, I) {
     for (const k in this.cd) this.cd[k] = Math.max(0, this.cd[k] - dt); for (const k of ['inv', 'hurtT', 'aimT', 'stickT', 'slowed', 'comboT', 'lunge']) this[k] = Math.max(0, this[k] - dt); if ((!I.f || this.id === 'brina') && !I.q) this.en = Math.min(100, this.en + 10 * this.m.en * dt); else this.en = Math.min(100, this.en + 3 * dt);
     const f = V(Math.sin(Cam.yaw), 0, Math.cos(Cam.yaw)), r = V(-f.z, 0, f.x), dir = f.multiplyScalar(I.my).addScaledVector(r, I.mx), mag = Math.min(1, dir.length()); if (mag > .1) dir.normalize(); else dir.set(0, 0, 0);
-    this.gallop = this.id === 'sciro' && I.dash && mag > .1 && this.dashT <= 0; let sp = this.def.speed * this.m.spd * (this.gallop ? 1.75 : 1) * (this.slowed > 0 ? .45 : 1); if (this.beaming) sp *= .5;
+    this.gallop = this.tipo === 'sciro' && I.dash && mag > .1 && this.dashT <= 0; let sp = this.def.speed * this.m.spd * (this.gallop ? 1.75 : 1) * (this.slowed > 0 ? .45 : 1); if (this.beaming) sp *= .5;
     this.beaming = false; this.spinning = false;
     if (I.pDash && this.ready('dash', .75)) { const d = mag > .1 ? dir.clone() : this.fwd(); this.release(); this.mode = 'norm'; this.dashT = .24; this.inv = .36; this.pf = false; this.dashD = d; this.vel.copy(d).multiplyScalar(32); if (!this.atk) this.face = Math.atan2(d.x, d.z); Snd.play('dash'); FX.puff(this.pos, 7); }
     if (this.dashT > 0) { this.dashT -= dt; this.vel.x = this.dashD.x * 32; this.vel.z = this.dashD.z * 32; this.vel.y = Math.max(-1, this.vel.y * .6); for (let i = 0; i < 2; i++) FX.glow.emit(this.center().add(randDir().multiplyScalar(.6)), V(), .3, .35, this.def.color); if (this.dashT <= 0) this.vel.multiplyScalar(.4); }
@@ -58,16 +58,16 @@ class Player {
       const acc = this.lunge > 0 ? 0 : this.leaping ? 1.1 : this.ground ? 14 : this.mode === 'swing' ? 1.2 : 4.5; if (this.mode !== 'swing') { this.vel.x = damp(this.vel.x, dir.x * sp * mag, acc, dt); this.vel.z = damp(this.vel.z, dir.z * sp * mag, acc, dt); } else { this.vel.x += dir.x * 26 * dt; this.vel.z += dir.z * 26 * dt; }
       this.vel.y -= (this.vel.y > 0 && I.jump ? 26 : 38) * dt; this.vel.y = Math.max(this.vel.y, -45); if (mag > .1 && this.aimT <= 0) this.face += angDiff(this.face, Math.atan2(dir.x, dir.z)) * (1 - Math.exp(-14 * dt));
       if (this.mode === 'swing') this.swing(dt, I);
-      if (I.pJump && (this.ground || this.airT < .12 || this.jumps > 0)) { const g = this.ground || this.airT < .12; this.jumps = g ? 1 : this.jumps - 1; this.vel.y = this.id === 'sciro' ? 17.5 : 15; this.airT = 1; Snd.play('jump'); FX.puff(this.pos, 6); if (!g) FX.ground(this.pos, .3, 0xcffff4, .3, 1.6); }
+      if (I.pJump && (this.ground || this.airT < .12 || this.jumps > 0)) { const g = this.ground || this.airT < .12; this.jumps = g ? 1 : this.jumps - 1; this.vel.y = this.tipo === 'sciro' ? 17.5 : 15; this.airT = 1; Snd.play('jump'); FX.puff(this.pos, 6); if (!g) FX.ground(this.pos, .3, 0xcffff4, .3, 1.6); }
     }
     const wasG = this.ground, fall = this.vel.y, salta = I.pJump || this.airT >= 1; if (this.mode !== 'ride') World.move(this, dt); else this.ground = false; if (this.ground) { if (!wasG && fall < -12) { Snd.play('land'); FX.puff(this.pos, 8); if (this.leaping) { this.area(this.pos, 4.5, 24, { heavy: true, knock: 9 }); FX.ground(this.pos, 1, 0x60e0ff, .4, 5); G.shake(.4); } } this.jumps = 2; this.airT = 0; if (this.mode !== 'zip' && this.mode !== 'swing') this.mode = 'norm'; this.leaping = false; } else this.airT += dt;
     // aggancio ai muri
     if (this.hitN && this.stickT <= 0 && this.dashT <= 0 && this.id === 'brina' && this.mode === 'norm' && mag > .1 && dir.dot(this.hitN) < -.4 && !this.ground && this.tiene(this.pos, this.hitN)) this.appendi(this.hitN);
-    if (this.id === 'sciro' && this.mode === 'norm') this.gira(I, dir, wasG && !salta, fall);
-    if (this.hitN && this.stickT <= 0 && this.dashT <= 0 && this.id === 'sciro' && this.mode === 'norm' && mag > .1 && dir.dot(this.hitN) < -.2 && (!this.ground || this.gallop)) { this.segui = null; this.wf = UP.clone(); this.mode = 'wall'; this.wn = this.hitN.clone(); this.jumps = 2; this.vel.y = Math.max(this.vel.y, 5); this.pos.y += .06; Snd.play('step'); }
+    if (this.tipo === 'sciro' && this.mode === 'norm') this.gira(I, dir, wasG && !salta, fall);
+    if (this.hitN && this.stickT <= 0 && this.dashT <= 0 && this.tipo === 'sciro' && this.mode === 'norm' && mag > .1 && dir.dot(this.hitN) < -.2 && (!this.ground || this.gallop)) { this.segui = null; this.wf = UP.clone(); this.mode = 'wall'; this.wn = this.hitN.clone(); this.jumps = 2; this.vel.y = Math.max(this.vel.y, 5); this.pos.y += .06; Snd.play('step'); }
     if (this.leaping) for (const e of G.enemies) if (!e.dead && !this.leapHit.has(e) && e.center().distanceTo(this.center()) < e.radius + 1.6) { this.leapHit.add(e); this.deal(e, 26, { heavy: true, knock: 10 }); Snd.play('heavy'); G.stop(.07); }
     if (this.atk) { const a = this.atk; a.t += dt; for (const h of a.hits) if (!h.done && a.t >= h.t) { h.done = true; h.fn(); } if (a.t >= a.dur) this.atk = null; }
-    this[this.id](dt, I, dir); this.animate(dt, dir, mag); if (this.chains) this.drawHook(dt);
+    this[this.tipo](dt, I, dir); this.animate(dt, dir, mag); if (this.chains) this.drawHook(dt);
   }
   // ---- Brina: appesa con le ancore a muri e soffitti ----
   tiene(p, n) { return n.y < -.5 ? World.solid(p.x, p.y + this.h + .5, p.z) : World.solid(p.x - n.x * (this.hw + .5), p.y + 1.5, p.z - n.z * (this.hw + .5)); }
@@ -113,11 +113,11 @@ class Player {
     this.vel.copy(m).multiplyScalar(sp * mag).addScaledVector(n, -2); if (mag > .1 && m.lengthSq() > .01) { this.wf = m.clone().normalize(); if (Math.random() < dt * 12) FX.puff(C.addScaledVector(n, -.5), 1, 0xd8f0f0, 2, .35); } if (this.vel.y < 0 && this.pos.y < World.y0 + .1) this.mode = 'norm';
   }
   wallMove(dt, dir, mag, sp, I) {
-    if (this.id === 'sciro') return this.striscia(dt, dir, mag, sp, I);
+    if (this.tipo === 'sciro') return this.striscia(dt, dir, mag, sp, I);
     const n = this.wn, into = -dir.dot(n), tan = dir.clone().addScaledVector(n, into), up = Math.abs(into) > .15 ? into : 0; const moving = mag > .1;
     const at = y => World.solid(this.pos.x - n.x * (this.hw + .5), this.pos.y + y, this.pos.z - n.z * (this.hw + .5)); if (I.pJump) { I.pJump = false; this.wallJump(dir); return; }
     if (!at(.9) && !at(.1)) { this.mode = 'norm'; if (this.vel.y > 1) { this.vel.y = 11; this.vel.addScaledVector(n, -7); } return; }
-    if (!moving && this.id === 'brina') { this.mode = 'norm'; this.vel.addScaledVector(n, 1.5); return; } const s = sp * (this.id === 'sciro' ? 1 : .95);
+    if (!moving && this.id === 'brina') { this.mode = 'norm'; this.vel.addScaledVector(n, 1.5); return; } const s = sp * (this.tipo === 'sciro' ? 1 : .95);
     this.vel.copy(tan).multiplyScalar(s * mag); this.vel.y = up * s * mag; this.vel.addScaledVector(n, -2); if (moving) { this.wf = V(this.vel.x, this.vel.y, this.vel.z).addScaledVector(n, 2).normalize(); if (Math.random() < dt * 12) FX.puff(this.pos.clone().addScaledVector(n, -.5), 1, 0xe8dcc0, 2, .4); } if (this.vel.y < 0 && this.pos.y < .1) this.mode = 'norm';
   }
   wallJump(dir) { // se di fronte c'è un altro muro, il salto lo raggiunge
@@ -269,11 +269,11 @@ class Player {
   }
   // ================= ANIMAZIONE =================
   animate(dt, dir, mag) {
-    const R = this.rig, P = {}, hs = this.mode === 'wall' ? this.vel.length() : Math.hypot(this.vel.x, this.vel.z), run = clamp(hs / 9), wall = this.mode === 'wall' || this.mode === 'hang', quad = this.id === 'sciro' && (wall || this.gallop || this.leaping) && !(this.atk && !this.gallop && !wall); this.phase += hs * dt * (quad ? .75 : 1.05); const s = Math.sin(this.phase), c = Math.cos(this.phase), b = Math.sin(G.time * 2.4), S = Math.sign(s); let hy = 0, rate = 22;
+    const R = this.rig, P = {}, hs = this.mode === 'wall' ? this.vel.length() : Math.hypot(this.vel.x, this.vel.z), run = clamp(hs / 9), wall = this.mode === 'wall' || this.mode === 'hang', quad = this.tipo === 'sciro' && (wall || this.gallop || this.leaping) && !(this.atk && !this.gallop && !wall); this.phase += hs * dt * (quad ? .75 : 1.05); const s = Math.sin(this.phase), c = Math.cos(this.phase), b = Math.sin(G.time * 2.4), S = Math.sign(s); let hy = 0, rate = 22;
     if ((this.ground || wall) && hs > 1 && S !== this.lastS) { this.lastS = S; Snd.play('step'); if (this.ground) FX.puff(this.pos, 1, 0xd8e4cc, 1.5, .35); }
     if (quad) { P.torso = [1.22 + s * .05, 0, 0]; P.head = [-1.05]; const w = this.leaping && !wall ? 0 : run, g = (o, k) => [-1.22 + Math.sin(this.phase + o) * .75 * w - (this.leaping ? k * .8 : 0), 0, 0]; P.aL = g(0, 1); P.aR = g(Math.PI, 1); P.bL = g(2.2, -.5); P.bR = g(5.3, -.5); for (const [n, z] of [['aL', .35], ['aR', -.35], ['bL', .65], ['bR', -.65]]) P[n][2] = z; P.eL = P.eR = P.fL = P.fR = [-.25]; P.lL = [Math.sin(this.phase + 1) * .7 * w + .1]; P.lR = [Math.sin(this.phase + 4) * .7 * w + .1]; P.kL = P.kR = [.35]; hy = -.12; }
-    else if (this.ground || wall) { P.lL = [-s * .95 * run]; P.lR = [s * .95 * run]; P.kL = [(.25 + Math.max(0, -c) * 1.3) * run]; P.kR = [(.25 + Math.max(0, c) * 1.3) * run]; P.aL = [s * .9 * run, 0, .2]; P.aR = [-s * .9 * run, 0, -.2]; P.eL = P.eR = [-.35 - run * .7]; P.torso = [run * .28 + b * .02 * (1 - run), s * .13 * run]; P.head = [-run * .2]; hy = Math.abs(c) * .1 * run - run * .06; if (this.id === 'sciro') { P.bL = [-s * .6 * run - .2, 0, .3]; P.bR = [s * .6 * run - .2, 0, -.3]; } }
-    else { const u = this.vel.y > 0; P.lL = [u ? -.9 : -.35]; P.lR = [u ? .3 : .2]; P.kL = [u ? 1.3 : .6]; P.kR = [.8]; P.aL = [u ? -.3 : -.6, 0, u ? .5 : 1.2]; P.aR = [u ? -.3 : -.6, 0, u ? -.5 : -1.2]; P.torso = [.12]; if (this.id === 'sciro') { P.bL = [-.5, 0, .8]; P.bR = [-.5, 0, -.8]; } }
+    else if (this.ground || wall) { P.lL = [-s * .95 * run]; P.lR = [s * .95 * run]; P.kL = [(.25 + Math.max(0, -c) * 1.3) * run]; P.kR = [(.25 + Math.max(0, c) * 1.3) * run]; P.aL = [s * .9 * run, 0, .2]; P.aR = [-s * .9 * run, 0, -.2]; P.eL = P.eR = [-.35 - run * .7]; P.torso = [run * .28 + b * .02 * (1 - run), s * .13 * run]; P.head = [-run * .2]; hy = Math.abs(c) * .1 * run - run * .06; if (this.tipo === 'sciro') { P.bL = [-s * .6 * run - .2, 0, .3]; P.bR = [s * .6 * run - .2, 0, -.3]; } }
+    else { const u = this.vel.y > 0; P.lL = [u ? -.9 : -.35]; P.lR = [u ? .3 : .2]; P.kL = [u ? 1.3 : .6]; P.kR = [.8]; P.aL = [u ? -.3 : -.6, 0, u ? .5 : 1.2]; P.aR = [u ? -.3 : -.6, 0, u ? -.5 : -1.2]; P.torso = [.12]; if (this.tipo === 'sciro') { P.bL = [-.5, 0, .8]; P.bR = [-.5, 0, -.8]; } }
     if (this.mode === 'swing' || this.mode === 'zip') { P.aR = [-2.9]; P.eR = [0]; P.lL = [.5]; P.lR = [.2]; P.kL = [.8]; if (this.mode === 'zip') { P.torso = [.8]; P.aR = [-2.2]; } }
     if (this.held) { P.aL = [-2.7, 0, -.25]; P.aR = [-2.7, 0, .25]; P.eL = P.eR = [-.2]; }
     if (this.spinning) { P.aL = [0, 0, 1.55]; P.aR = [0, 0, -1.55]; P.eL = P.eR = [0]; }

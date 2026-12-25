@@ -20,7 +20,7 @@ const Cam = {
 
 const UPG = [
   ['Ferro temprato', '+18% danni', m => m.dmg *= 1.18], ['Cuore d’abisso', '+30 vita massima e cura', (m, p) => { p.maxhp += 30; p.heal(45, true); }], ['Mani svelte', '−18% tempi di ricarica', m => m.cd *= .82], ['Bombola piena', '+35% recupero energia', m => m.en *= 1.35],
-  ['Corrente a favore', '+10% velocità', m => m.spd *= 1.1], ['Sanguisuga', 'Recuperi il 3% dei danni inflitti', m => m.steal += .03], ['Occhio del palombaro', '+9% colpi critici', m => m.crit += .09], ['Lente perfetta', '+35% danni dei raggi', m => m.beam *= 1.35, p => p.id !== 'sciro'], ['Istinto', '+25% danni, −15 vita massima', (m, p) => { m.dmg *= 1.25; p.maxhp -= 15; p.hp = Math.min(p.hp, p.maxhp); }, p => p.maxhp > 60]
+  ['Corrente a favore', '+10% velocità', m => m.spd *= 1.1], ['Sanguisuga', 'Recuperi il 3% dei danni inflitti', m => m.steal += .03], ['Occhio del palombaro', '+9% colpi critici', m => m.crit += .09], ['Lente perfetta', '+35% danni dei raggi', m => m.beam *= 1.35, p => p.tipo !== 'sciro'], ['Istinto', '+25% danni, −15 vita massima', (m, p) => { m.dmg *= 1.25; p.maxhp -= 15; p.hp = Math.min(p.hp, p.maxhp); }, p => p.maxhp > 60]
 ];
 
 const Game = {
