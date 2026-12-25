@@ -29,8 +29,26 @@ bav = lambda a: -.045*math.cos(a)
 or2 = lambda a: -.15*abs(math.cos(a))**3 + .035*abs(math.sin(a))**4 + dente(17, .05, .3)(a); bm = bmesh.new()
 giro(bm, [(.13, .12, 1.66, None, None), (.18, .165, 1.7, None, bav), (.21, .195, 1.725, None, bav), (.24, .222, 1.7, None, bav), (.228, .208, 1.668, None, None), (.264, .238, 1.645, None, None), (.25, .215, 1.625, None, None), (.29, .23, 1.598, gobbe(.2), None), (.325, .24, 1.54, gobbe(.34), None), (.34, .258, 1.47, gobbe(.36), or2), (.32, .24, 1.475, gobbe(.35), or2), (.29, .21, 1.54, gobbe(.3), None), (.15, .14, 1.62, None, None)], 68)
 K.add('scialle', bm, 'torso', R=lambda P, N, W: (np.stack([P[:, 0]*.88, np.minimum(P[:, 1] + .035*sm(1.55, 1.65, P[:, 1]), 1.735), P[:, 2]*.95], 1), W))
-# --- testa
-bm = bmesh.new(); ell(bm, (0, 1.99, -.02), (.226, .235, .212), 28, 22); path(bm, [(0, 1.9, .01, .212, .11, .186), (0, 1.84, .024, .165, .08, .158), (0, 1.79, .045, .095, .062, .122)]); ell(bm, (0, 1.868, .197), (.01, .009, .012)); path(bm, [(0, 1.8, -.02, .08, .05, .08), (0, 1.62, -.02, .08, .05, .08)]); K.add('testa', bm, 'head', vox=.012, smooth=5, tris=4200, mat=1)
+# --- testa: anelli dal cranio al mento. Per ogni altezza (sul davanti): mezza larghezza, sporgenza davanti, sporgenza dietro, quanto risale dietro
+VISO = [(2.225, .03, .03, .03, 0), (2.215, .085, .08, .09, 0), (2.18, .145, .125, .15, 0), (2.12, .19, .16, .19, 0), (2.05, .208, .178, .21, 0), (1.98, .21, .18, .215, 0), (1.92, .205, .176, .21, .005), (1.87, .197, .174, .195, .02), (1.83, .187, .170, .175, .035), (1.795, .171, .163, .15, .05), (1.768, .146, .154, .125, .066), (1.750, .110, .144, .105, .082), (1.739, .068, .130, .09, .098), (1.737, .03, .112, .07, .113)]
+bm = bmesh.new(); NA, NR = 56, 44; tv = np.linspace(0, len(VISO)-1, NR)
+def anello(t):  # interpolazione morbida tra gli anelli
+    i = min(int(t), len(VISO)-2); f = t-i; p = [np.array(VISO[max(0, min(len(VISO)-1, i+k))]) for k in (-1, 0, 1, 2)]; return .5*((2*p[1]) + (p[2]-p[0])*f + (2*p[0]-5*p[1]+4*p[2]-p[3])*f*f + (3*p[1]-p[0]-3*p[2]+p[3])*f**3)
+RG = []
+for t in tv:
+    y, w, zf, zb, su = anello(t); r = []
+    for k in range(NA):
+        a = k/NA*tau; sn, cs = math.sin(a), math.cos(a); e = .86; x = w*math.copysign(abs(sn)**e, sn); z = (zf*abs(cs)**.92 if cs > 0 else -zb*abs(cs)**.92); yy = y + su*(1-cs)/2*1.0 + su*.35*abs(sn)
+        if cs > 0:  # nasino, incavo degli occhi, labbra e mento appena accennati
+            z += .036*math.exp(-((x/.017)**2) - ((yy-1.853)/(.016 if yy < 1.853 else .038))**2) - .012*math.exp(-(((abs(x)-.09)/.05)**2) - ((yy-1.925)/.045)**2) + .005*math.exp(-((x/.035)**2) - ((yy-1.80)/.014)**2) + .006*math.exp(-((x/.04)**2) - ((yy-1.752)/.016)**2) + .006*math.exp(-(((abs(x)-.115)/.045)**2) - ((yy-1.86)/.035)**2)
+        r.append(bm.verts.new(B((x, yy, z))))
+    RG.append(r)
+for a, b in zip(RG, RG[1:]):
+    for k in range(NA): bm.faces.new([a[k], a[(k+1) % NA], b[(k+1) % NA], b[k]])
+bm.faces.new(RG[0]); bm.faces.new(RG[-1]); K.add('testa', bm, 'head', mat=1)
+# collo: segue la testa in alto e il busto in basso, così non esce dallo scialle
+bm = bmesh.new(); giro(bm, [(.03, .03, 1.86, None, None), (.062, .064, 1.85, None, None), (.058, .06, 1.8, None, None), (.057, .06, 1.74, None, None), (.06, .062, 1.68, None, None), (.075, .072, 1.62, None, None), (.1, .085, 1.55, None, None)], 24); [setattr(v, 'co', v.co + B((0, 0, -.015))) for v in bm.verts]
+K.add('collo', bm, 'head', mat=1, R=lambda P, N, W: (np.stack([P[:, 0], P[:, 1], P[:, 2]*0 - 1], 1), W), skin=lambda P: (lambda t: pesi(dict(head=t, torso=1-t)))(sm(1.63, 1.84, P[:, 1])))
 # --- pelo: ciocche affusolate. Ogni vertice porta (lungo la ciocca, di traverso, tinta) al posto della posizione sulla tavola
 class Pelo:
     def __init__(s): s.bm, s.D = bmesh.new(), []

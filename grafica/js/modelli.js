@@ -14,8 +14,8 @@ const PESI = { ottone: { gonna: [1, 0, 1, 0], busto: [1, 0, 1, 0], collo: [1, 0,
 const VOLTI = {
   ottone: `vec2 u=vec2((512.+vR.x*4600.)/1024.,1.-(460.-(vR.y-2.605)*3600.)/1024.);vec3 pelle=texture2D(tP,vec2(.5,.62)).rgb;vec4 t=texture2D(tP,clamp(u,.01,.99));float bo=smoothstep(.095,.108,abs(vR.x))+step(vR.z,.03)+smoothstep(2.482,2.472,vR.y);t.rgb=mix(t.rgb,pelle,clamp(bo,0.,1.))*1.06;t.rgb=mix(t.rgb,vec3(.1,.032,.05),smoothstep(-.005,-.02,vR.z)*step(2.5,vR.y));`,
   // uB = apertura degli occhi
-  scheggia: `vec2 k=vec2(vR.x*2450.,530.-(vR.y-1.925)*2450.);k.x+=sign(k.x)*34.*smoothstep(50.,150.,abs(k.x))*step(k.y,700.);vec3 pelle=texture2D(tP,vec2(.5,.9)).rgb;vec4 t=texture2D(tP,vec2(clamp((512.+k.x)/1024.,.01,.99),1.-clamp(k.y/1024.,.01,.99)));float ax=abs(k.x);
-    if(uB<.99){vec2 e=vec2((ax-299.)/152.,(434.-k.y)/152.);float lid=mix(-.75,1.1,uB)-e.x*e.x*mix(-.3,.7,uB),in1=step(length(e),1.03);t.rgb=mix(t.rgb,pelle*vec3(.95,.89,.87),in1*max(step(lid,e.y),step(uB,.3)));t.rgb=mix(t.rgb,vec3(.03,.012,.012),smoothstep(.13,.08,abs(e.y-lid))*smoothstep(1.,.93,abs(e.x)));}t.rgb=mix(t.rgb,pelle,step(vR.z,.02))*1.2;lume=smoothstep(.45,.7,t.r-t.b)*.35;`
+  scheggia: `vec2 k=vec2(vR.x*2400.,512.-(vR.y-1.92)*2400.);vec3 pelle=texture2D(tP,vec2(.5,.06)).rgb;vec4 t=texture2D(tP,vec2(clamp((512.+k.x)/1024.,.01,.99),1.-clamp(k.y/1024.,.01,.99)));float ax=abs(k.x);
+    if(uB<.99){vec2 e=vec2((ax-227.)/174.,(508.-k.y)/165.);float lid=mix(-.75,1.1,uB)-e.x*e.x*mix(-.3,.7,uB),in1=step(length(e),1.03);t.rgb=mix(t.rgb,pelle*vec3(.95,.89,.87),in1*max(step(lid,e.y),step(uB,.3)));t.rgb=mix(t.rgb,vec3(.03,.012,.012),smoothstep(.13,.08,abs(e.y-lid))*smoothstep(1.,.93,abs(e.x)));}t.rgb=mix(t.rgb,pelle,smoothstep(.04,.02,vR.z))*1.12;if(vR.z<-.5)t.rgb*=vec3(.72,.62,.64);lume=step(.55,t.r-t.b)*.3;`
 };
 const _gm = {};
 function geoModello(nome, parte) {
@@ -48,7 +48,7 @@ function monta(nome, scala = 1, salta = []) { // scheletro + pezzi; R.x = perni 
   for (const n in D.J) { const [p, x, y, z, a] = D.J[n], b = D.P[n] || nome !== 'campanaro' ? new THREE.Group() : new THREE.Bone(), par = p ? J[p] : base; par.add(b); R.root.updateMatrixWorld(true); b.position.copy(par.worldToLocal(V(x, y, z))); b.rotation.z = a - (p ? D.J[p][4] : 0); b.updateMatrixWorld(true); J[n] = b; (POSA.has(n) ? R.j : R.x)[n] = b; }
   R.pelle = matTavola(R, nome); if (VOLTI[nome]) R.viso = matTavola(R, nome, true); if (nome === 'scheggia') { R.unghia = R.mat(0xb8a888); R.pelo = matPelo(R); } const inv = {}; for (const n in J) inv[n] = J[n].matrixWorld.clone().invert();
   R.pezzo = (n, su, M) => { const g = geoModello(nome, n), m = new THREE.Mesh(g, [R.pelle, R.viso, R.unghia, R.pelo][D.P[n].mat]); m.castShadow = true; m.add(new THREE.Mesh(g, D.P[n].mat === 3 ? olPelo() : _ol)); if (M) M.decompose(m.position, m.quaternion, m.scale); su.add(m); return m; };
-  for (const n in D.P) { if (salta.includes(n)) continue; const d = D.P[n]; if (d.si) { const bones = (D.ossa || ['body', ...['L', 'R'].flatMap(s => [0, 1, 2, 3].map(i => `w${s}${i}`))]).map(k => J[k]), sk = new THREE.Skeleton(bones); for (const mt of d.mat === 3 ? [R.pelo, olPelo()] : [R.pelle, _ol]) { const m = new THREE.SkinnedMesh(geoModello(nome, n), mt); m.frustumCulled = false; m.castShadow = !mt.isShaderMaterial; base.add(m); m.bind(sk, new THREE.Matrix4()); } } else R.pezzo(n, J[d.b], inv[d.b]); }
+  for (const n in D.P) { if (salta.includes(n)) continue; const d = D.P[n]; if (d.si) { const bones = (D.ossa || ['body', ...['L', 'R'].flatMap(s => [0, 1, 2, 3].map(i => `w${s}${i}`))]).map(k => J[k]), sk = new THREE.Skeleton(bones); for (const mt of d.mat === 3 ? [R.pelo, olPelo()] : [d.mat === 1 ? R.viso : R.pelle, _ol]) { const m = new THREE.SkinnedMesh(geoModello(nome, n), mt); m.frustumCulled = false; m.castShadow = !mt.isShaderMaterial; base.add(m); m.bind(sk, new THREE.Matrix4()); } } else R.pezzo(n, J[d.b], inv[d.b]); }
   for (const n in J) J[n].rotation.set(0, 0, 0); base.scale.setScalar(scala); return R;
 }
 const OTTONE = 0xb98a3c;
@@ -89,7 +89,7 @@ CHARS.scheggia.build = function () {
     const quad = P.torso?.[0] > 1.05 && P.kL?.[0] === .35 && P.head?.[0] === -1.05; j.hips.userData.y = h0 - (quad ? .2 : 0); if (quad) { P.torso[0] -= .4; P.head = [-.7]; for (const n of ['aL', 'aR', 'bL', 'bR']) P[n][0] += .3; }
     for (const n of ['lL', 'lR']) if (P[n]) P[n][0] = clamp(P[n][0], -.85, .85);
     // braccia dietro: a riposo il primo tratto va indietro e in fuori, il secondo riporta la mano di fianco, fuori dalle braccia davanti; quando colpiscono si distendono
-    for (const s of ['L', 'R']) { const b = P['b' + s], q = s === 'L' ? 1 : -1; if (!b) continue; const w = quad ? .55 : smooth(-.55, -1.3, b[0]); b[0] += 1.2 * (1 - w); b[2] = q * Math.max(q * (b[2] || 0), 1.2 - .85 * w); P['m' + s] = [lerp(-.75, -.12, w)]; }
+    for (const s of ['L', 'R']) { const b = P['b' + s], q = s === 'L' ? 1 : -1; if (!b) continue; const w = quad ? .55 : smooth(-.55, -1.3, b[0]); if (!quad && !w) { b[0] = Math.max(b[0], -.45); if (P['a' + s]) P['a' + s][0] = Math.min(P['a' + s][0], .3); } const co = quad ? 0 : clamp((-(P['e' + s]?.[0] || 0) - .35) / .7) * (1 - w); b[0] += (1.05 + .35 * co) * (1 - w); b[2] = q * Math.max(q * (b[2] || 0), .78 - .43 * w + .3 * co); P['m' + s] = [lerp(-.6, -.12, w), 0, -q * .3 * (1 - w)]; }
     pz.call(this, P, dt, l);
   };
   let bt = 2, or = 1, tw = 0; const qi = new THREE.Quaternion(), E = new THREE.Euler(), I0 = new THREE.Quaternion();
@@ -102,7 +102,7 @@ CHARS.scheggia.build = function () {
     if ((or -= dt) < 0) { or = rand(1.2, 4); tw = 1; } tw = damp(tw, 0, 7, dt); for (const [n, s] of [['oL', 1], ['oR', -1]]) x[n].rotation.set(-R.apre * .55, 0, -s * R.apre * .3 + (s > 0 ? 1 : .4) * Math.sin(t * 38) * tw * .16);
     if ((bt -= dt) < -.16) bt = rand(1.4, 4); BATTITO.value = bt < 0 ? Math.max(.06, Math.abs(bt + .08) / .08) : 1; const a = clamp(j.jaw.rotation.x * 1.5); bocca.visible = a > .12; bocca.scale.set(.75 + a * .5, .6 + a * .6, 1);
   };
-  R.rest = { aL: [-.45, 0, .36], aR: [-.45, 0, -.36], bL: [1, 0, 1.2], bR: [1, 0, -1.2], mL: [-.75], mR: [-.75], eL: [-1.15], eR: [-1.15], fL: [-.45], fR: [-.45] }; return R;
+  R.rest = { aL: [-.45, 0, .36], aR: [-.45, 0, -.36], bL: [.85, 0, .78], bR: [.85, 0, -.78], mL: [-.6, 0, -.3], mR: [-.6, 0, .3], eL: [-1.15], eR: [-1.15], fL: [-.45], fR: [-.45] }; return R;
 };
 // ---------- creature ----------
 buildLanternaio = function () {

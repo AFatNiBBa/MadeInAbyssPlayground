@@ -1,0 +1,26 @@
+<!-- Viso di Scheggia, disegnato a mano. In pixel: 2400 = 1 unità, centro (512,512) = (x 0, y 1.92). Dopo una modifica: node grafica/viso.js, poi prepara.py -- scheggia_v e impacchetta.js -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<clipPath id="c"><path id="b" d="M-136,26 C-140,-62 -84,-118 4,-120 C94,-120 146,-66 144,8 C142,80 88,122 8,122 C-74,122 -132,86 -136,26Z"/></clipPath>
+<g id="occhio">
+<path d="M-146,70 C-116,138 -58,163 8,163 C84,163 142,130 166,56 C150,110 88,140 8,140 C-64,140 -118,112 -146,70Z" fill="#9a5850" opacity=".42"/>
+<path d="M-150,-40 C-138,-112 -76,-160 6,-162 C92,-162 160,-116 180,-40Z" fill="#8a4644" opacity=".45"/>
+<g stroke="#7a3a3a" stroke-width="5" stroke-linecap="round" fill="none"><path d="M40,166 L48,186"/><path d="M68,160 L80,180"/><path d="M96,148 L111,166"/></g>
+<use xlink:href="#b" fill="#e6eedd"/>
+<g clip-path="url(#c)"><path d="M-160,-140 H170 V-10 C120,-78 60,-88 2,-88 C-60,-88 -112,-66 -160,10Z" fill="#a9b9ae"/>
+<ellipse cx="-8" cy="6" rx="83" ry="93" fill="#15100f"/><ellipse cx="-8" cy="6" rx="66" ry="76" fill="#ffd91f"/><path d="M-74,6 A66,76 0 0 1 58,6 C40,-24 -56,-24 -74,6Z" fill="#dd9a10"/><path d="M-58,42 C-38,72 22,72 42,42 C28,88 -44,88 -58,42Z" fill="#fff27a"/>
+<ellipse cx="-8" cy="8" rx="23" ry="50" fill="#1c0d0a"/><ellipse cx="-8" cy="8" rx="12" ry="37" fill="#ff4a14"/><ellipse cx="-8" cy="12" rx="5" ry="22" fill="#ffb03a"/>
+<ellipse cx="-42" cy="-38" rx="19" ry="23" fill="#fff"/><circle cx="26" cy="50" r="9" fill="#fff"/></g>
+<path d="M-152,62 C-168,-66 -96,-148 6,-151 C98,-151 156,-98 174,-50 L214,-70 L186,-20 L216,-20 L176,12 L190,26 L150,34 C150,-48 102,-104 6,-106 C-74,-106 -126,-56 -134,26 Z" fill="#17100f"/>
+<path d="M151,28 C148,92 96,130 22,131 C70,122 128,92 139,24Z" fill="#17100f"/><path d="M-129,52 C-112,104 -58,130 22,131" stroke="#5a2a28" stroke-width="5" fill="none" stroke-linecap="round"/>
+<path d="M-112,-160 C-60,-196 74,-206 142,-146 C76,-186 -50,-184 -112,-160Z" fill="#4a2020"/>
+<path d="M-112,-236 C-40,-262 60,-262 148,-206 C60,-238 -40,-236 -116,-216Z" fill="#26345c"/>
+</g></defs>
+<rect width="1024" height="1024" fill="#c39584"/>
+<path d="M0,0 H1024 V330 L900,250 L820,330 L744,226 L640,318 L560,214 L512,352 L452,214 L380,318 L280,226 L204,330 L120,250 L0,330Z" fill="#8f5f56" opacity=".55"/>
+<use xlink:href="#occhio" transform="translate(735,508) scale(1.1)"/><use xlink:href="#occhio" transform="translate(289,508) scale(-1.1,1.1)"/>
+<path d="M512,668 L528,700 L498,702Z" fill="#8f5a50"/><path d="M497,703 Q508,710 520,703" stroke="#4a2020" stroke-width="5" fill="none" stroke-linecap="round"/>
+<g transform="translate(512,790) scale(.72) translate(-512,-800)"><path d="M446,800 C478,786 500,792 512,795 C524,792 548,786 580,800 C556,820 534,825 512,825 C490,825 468,820 446,800Z" fill="#3c1217"/><path d="M540,791 L564,795 L551,816Z" fill="#fff8ea"/>
+<path d="M438,800 C476,782 500,789 512,792 C524,789 550,782 588,800" stroke="#2a1012" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M486,856 Q512,864 538,856" stroke="#a06a5c" stroke-width="9" fill="none" stroke-linecap="round"/></g>
+<g stroke="#8a4440" stroke-width="7" stroke-linecap="round"><path d="M806,744 L858,716"/><path d="M816,768 L874,738"/></g>
+</svg>

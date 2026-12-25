@@ -1,8 +1,8 @@
 # blender -b --factory-startup -P prepara.py : ritocca le immagini generate e le salva in arte/pronte
 import bpy, numpy as np, os
 A = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'arte'); O = os.path.join(A, 'pronte'); os.makedirs(O, exist_ok=True)
-def load(n):
-    im = bpy.data.images.load(os.path.join(A, n + '.webp')); w, h = im.size; a = np.empty(w*h*4, np.float32); im.pixels.foreach_get(a); return a.reshape(h, w, 4)[::-1].copy()
+def load(n, est='.webp'):
+    im = bpy.data.images.load(os.path.join(A, n + est)); w, h = im.size; a = np.empty(w*h*4, np.float32); im.pixels.foreach_get(a); return a.reshape(h, w, 4)[::-1].copy()
 def save(n, a, alpha=False, q=88):
     h, w = a.shape[:2]; im = bpy.data.images.new(n, w, h, alpha=alpha); im.alpha_mode = 'STRAIGHT' if alpha else 'NONE'; im.pixels.foreach_set(np.clip(a, 0, 1)[::-1].astype(np.float32).ravel())
     s = bpy.context.scene.render.image_settings; im.file_format = 'WEBP'; im.filepath_raw = os.path.join(O, n + '.webp'); im.save(quality=q); print(n, w, h, os.path.getsize(im.filepath_raw))
@@ -56,16 +56,8 @@ def netto(a):  # campiture piatte, ma le linee d'inchiostro restano; il lino chi
     l = np.array([.3, .59, .11], np.float32); p = piatto(a, 3); k = np.clip(((p - a) @ l - .05)/.06, 0, 1)[..., None]; c = grade(p*(1-k) + a*.75*k, 1.25, 1.04); u = c @ l; li = (np.clip((u - .5)/.12, 0, 1)*np.clip((.42 - (c.max(-1) - c.min(-1)))/.12, 0, 1))[..., None]; return c*(1-li) + li*np.clip(u[..., None]*np.array((1.0, .985, .96), np.float32), 0, 1)
 for n in ('ottone', 'sciro', 'scheggia', 'lanternaio', 'spacca', 'tessi', 'campanaro'):
     if do(n): a = load(n)[..., :3]; a = netto(a) if n == 'scheggia' else a; fg = erode(~background(a, .05), 3); c, m = bleed(a, fg, 90); c[m == 0] = a[fg].mean(0); save(n, rgba(c, np.ones(m.shape)), q=90)
-def iride(a, c0, c1, k, r):  # ingrandisce k volte l'iride dipinta in c0 (raggio r) e la rimette in c1
-    y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]].astype(np.float32); d = np.hypot(x-c1[0], y-c1[1]); u, v = c0[0] + (x-c1[0])/k, c0[1] + (y-c1[1])/k; m = d < r*k + 1; u, v = u[m], v[m]; i, j = u.astype(int), v.astype(int); fu, fv = (u-i)[:, None], (v-j)[:, None]
-    q = (a[j, i]*(1-fu) + a[j, i+1]*fu)*(1-fv) + (a[j+1, i]*(1-fu) + a[j+1, i+1]*fu)*fv; o = a.copy(); w = np.clip(r*k + 1 - d[m], 0, 1)[:, None]; o[m] = a[m]*(1-w) + q*w; return o
-for n in ('ottone_v', 'scheggia_v'):
-    if do(n):
-        a = load(n)
-        if n == 'scheggia_v':  # iridi più grandi, bianco dell'occhio e pelle più chiari
-            b = a[..., :3]; b = iride(iride(b, (233, 449), (230, 440), 1.85, 43), (790, 449), (794, 440), 1.85, 43); g = b.max(-1) - b.min(-1); sc = ((g < .17) & (b[..., 1] > .38) & (b[..., 1] >= b[..., 0] - .03))[..., None]; pe = ((b[..., 0] > b[..., 1]) & (b[..., 0] < .6) & (g < .28))[..., None]
-            a[..., :3] = np.clip(np.where(sc, b*np.array((1.26, 1.42, 1.56)), np.where(pe, b*np.array((1.42, 1.53, 1.47)), b)), 0, 1)
-        save(n, a, q=90)
+if do('ottone_v'): save('ottone_v', load('ottone_v'), q=88)
+if do('scheggia_v'): save('scheggia_v', load('scheggia_v', '.png'), q=92)
 for n, sa, g, t in (('sale', .95, .84, (1, .96, 1)), ('legno', .85, 1.55, (1.04, .98, .92)), ('tronco', .72, 1.05, (1, .98, 1)), ('sabbia', .7, 1.0, (1, .99, 1.02)), ('soffitto', .75, 1.1, (1, 1, 1.02)), ('ardesia', .85, 1.25, (1, 1, 1)), ('lume', .95, 1.2, (1, 1, 1)), ('fregio', .7, 1.05, (1, .99, 1.02)), ('tegole', .8, 1.05, (1, 1, 1)), ('intonaco', .75, 1.0, (1, 1, 1))):
     if do(n): c = seamless(grade(load(n)[..., :3], sa, g, t)); save(n, rgba(half(c), np.ones((512, 512))), q=88)
 for n in ('vetrata', 'coralli', 'relitti', 'appesi', 'facciate', 'abissali'):
