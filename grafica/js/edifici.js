@@ -54,7 +54,7 @@ class Edifici {
   static materiale(luce) {
     const m = new THREE.MeshToonMaterial({ gradientMap: _grad }); m.onBeforeCompile = s => { Object.assign(s.uniforms, { tA: { value: Forme.strati() }, uT: World.t }); if (luce) Object.assign(s.uniforms, { tLuce: luce.uL, uPL: luce.uPL });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aI,aW;varying vec3 wP,wN;flat varying vec4 vI;varying vec4 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwP=position;wN=normal;vI=aI;vW=aW;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 wP,wN;flat varying vec4 vI;varying vec4 vW;uniform highp sampler2DArray tA;uniform float uT;vec3 gN;vec3 nz(vec3 v){return v/max(length(v),1e-5);}${NOISE}${luce ? luce.GL : ''}${Forme.SC}vec3 lt(float i,vec2 p){return texture(tA,vec3(p*sc(i),floor(i+.5))).rgb;}`)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 wP,wN;flat varying vec4 vI;varying vec4 vW;uniform highp sampler2DArray tA;uniform float uT;vec3 gN;vec3 nz(vec3 v){return v/max(length(v),1e-5);}${NOISE}${luce ? luce.GL : ''}${Forme.SC}${Forme.lt(luce)}`)
         .replace('#include <map_fragment>', `vec3 fN=nz(cross(dFdx(wP),dFdy(wP)));if(dot(fN,wN)<0.)fN=-fN;gN=nz(mix(fN,nz(wN),vW.y));vec3 k=pow(abs(gN),vec3(4.));k/=k.x+k.y+k.z+1e-5;bool teg=vI.x>11.5&&vI.x<12.5;float yy=teg?-1.35:-1.;
         vec3 lat=(lt(vI.x,vec2(wP.z,yy*wP.y))*k.x+lt(vI.x,vec2(wP.x,yy*wP.y))*k.z)/max(.001,k.x+k.z);float mac=fbm(wP.xz*.07+wP.y*.09),dt=fbm(wP.xz*.6);float rot=smoothstep(.35,.6,vW.w+(fbm(wP.xz*1.3+wP.y)-.5)*.3);
         vec3 su=lt(vI.y,wP.xz),gi=lt(vI.w,wP.xz);float u=smoothstep(.5,.78,gN.y+(dt-.5)*.5),g=smoothstep(.45,.75,-gN.y);vec3 al=teg?mix(lat,lt(12.,wP.xz),smoothstep(.82,.95,abs(gN.y))):mix(mix(lat,su,u),gi,g);
@@ -63,7 +63,7 @@ class Edifici {
         ${luce ? 'diffuseColor.rgb*=al*luce(wP+gN*1.5)/uPL;' : 'al*=mix(vec3(.66,.8,.64),vec3(1.),smoothstep(-.2,2.6+1.5*mac,wP.y));diffuseColor.rgb*=al;'}`)
         .replace('#include <normal_fragment_begin>', 'vec3 vf=nz(cross(dFdx(vViewPosition),dFdy(vViewPosition)));vec3 normal=nz(mix(vf,nz(vNormal),vW.y));vec3 nonPerturbedNormal=normal;')
         .replace('#include <opaque_fragment>', `vec2 cq=wP.xz*.22+wP.y*.1;float ca=abs(ns(cq+uT*.2)-ns(cq*1.3-uT*.17+9.));outgoingLight+=vec3(1.,.95,.75)*smoothstep(.11,.0,ca)*.08*(gN.y<-.3?.25:1.)${luce ? '*max(0.,luce(wP+gN*1.5).r-.36)' : ''};\n#include <opaque_fragment>`); };
-    m.customProgramCacheKey = () => 'edificio' + !!luce; return m;
+    m.customProgramCacheKey = () => 'edificio' + (luce ? luce.chiave : ''); return m;
   }
 
   // porte, finestre, colonne: dove il muro lascia un vano o un fusto isolato si posa il pezzo scolpito. metti(nome, x, y, z, giro, cella)

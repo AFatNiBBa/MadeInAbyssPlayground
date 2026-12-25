@@ -56,6 +56,7 @@ const Snd = {
       bite() { N(1200, 200, .07, { v: .7 }); N(2500, 500, .1, { v: .5, d: .07 }); T(150, 50, .2, { type: 'square', v: .2 }); },
       heal() { [523, 659, 880].forEach((f, i) => T(f, f, .3, { v: .1, d: i * .06, rev: 1 })); },
       net() { T(300, 1200, .2, { type: 'triangle', v: .25 }); for (let i = 0; i < 5; i++) T(700 + i * 200, 500, .08, { type: 'triangle', v: .1, d: i * .03 }); },
+      canto() { const f = rand(1500, 2900), n = Math.floor(rand(2, 6)), g = rand(.8, 1.35); for (let i = 0; i < n; i++) T(f * (i % 2 ? g : 1), f * (i % 2 ? 1 : g), .07, { v: .025, d: i * .1, rev: 1 }); },
       sputo() { N(500 * r, 1500, .18, { q: 3, v: .4 }); T(260 * r, 90, .2, { type: 'triangle', v: .25 }); },
       colla() { N(900 * r, 160, .28, { q: 2, v: .5 }); for (let i = 0; i < 6; i++) T(rand(140, 420), rand(60, 120), .07, { v: .16, d: i * .045 }); },
       shot() { T(900 * r, 160, .08, { type: 'square', v: .14 }); N(3000, 700, .06, { v: .25 }); },
