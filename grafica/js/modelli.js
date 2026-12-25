@@ -15,7 +15,7 @@ const VOLTI = {
   ottone: `vec2 u=vec2((512.+vR.x*4600.)/1024.,1.-(460.-(vR.y-2.605)*3600.)/1024.);vec3 pelle=texture2D(tP,vec2(.5,.62)).rgb;vec4 t=texture2D(tP,clamp(u,.01,.99));float bo=smoothstep(.095,.108,abs(vR.x))+step(vR.z,.03)+smoothstep(2.482,2.472,vR.y);t.rgb=mix(t.rgb,pelle,clamp(bo,0.,1.))*1.06;t.rgb=mix(t.rgb,vec3(.1,.032,.05),smoothstep(-.005,-.02,vR.z)*step(2.5,vR.y));`,
   // uB = apertura degli occhi
   scheggia: `vec2 k=vec2(vR.x*2400.,512.-(vR.y-1.92)*2400.);vec3 pelle=texture2D(tP,vec2(.5,.06)).rgb;vec4 t=texture2D(tP,vec2(clamp((512.+k.x)/1024.,.01,.99),1.-clamp(k.y/1024.,.01,.99)));float ax=abs(k.x);
-    if(uB<.99){vec2 e=vec2((ax-225.)/174.,(462.-k.y)/165.);float lid=mix(-.75,1.1,uB)-e.x*e.x*mix(-.3,.7,uB),in1=step(length(e),1.03);t.rgb=mix(t.rgb,pelle*vec3(.95,.89,.87),in1*max(step(lid,e.y),step(uB,.3)));t.rgb=mix(t.rgb,vec3(.03,.012,.012),smoothstep(.13,.08,abs(e.y-lid))*smoothstep(1.,.93,abs(e.x)));}t.rgb=mix(t.rgb,pelle,smoothstep(.04,.02,vR.z))*1.12;if(vR.z<-.5)t.rgb*=vec3(.72,.62,.64);lume=step(.55,t.r-t.b)*.3;`
+    if(uB<.99){vec2 e=vec2((ax-233.)/146.,(490.-k.y)/138.);float lid=mix(-.75,1.1,uB)-e.x*e.x*mix(-.3,.7,uB),in1=step(length(e),1.03);t.rgb=mix(t.rgb,pelle*vec3(.95,.89,.87),in1*max(step(lid,e.y),step(uB,.3)));t.rgb=mix(t.rgb,vec3(.03,.012,.012),smoothstep(.13,.08,abs(e.y-lid))*smoothstep(1.,.93,abs(e.x)));}t.rgb=mix(t.rgb,pelle,smoothstep(.04,.02,vR.z))*1.12;if(vR.z<-.5)t.rgb*=vec3(.72,.62,.64);lume=step(.55,t.r-t.b)*.3;`
 };
 const _gm = {};
 function geoModello(nome, parte) {
@@ -83,7 +83,7 @@ CHARS.sciro.build = buildSciro = function () {
 // ---------- Scheggia: mosse e movimento di Sciro (tipo), corpo da ragazza lupo ----------
 CHARS.scheggia = { ...CHARS.sciro, tipo: 'sciro', name: 'Scheggia', role: 'Ragazza lupo · prova', color: 0x7fa8ff, desc: 'Cresciuta da sola dove la città finisce e comincia il bosco. Quattro braccia, un mantello di stracci cuciti a mano e pochissima voglia di farsi pettinare.' };
 CHARS.scheggia.build = function () {
-  const R = monta('scheggia', .86), pz = R.pose, j = R.j, x = R.x, h0 = j.hips.position.y, ciuffi = [0, 1, 2].map(i => x['c' + i]); j.hips.userData.y = h0; R.apre = 0; R.zampe = { h: .5, z: -.25, b: .42, f: .5, a: .5, torso: 1.42, testa: -1.15, fuori: { a: .8, b: 1.6 }, avanti: { a: .3, b: -.05 }, gomito: 1.6 };
+  const R = monta('scheggia', .84), pz = R.pose, j = R.j, x = R.x, h0 = j.hips.position.y, ciuffi = [0, 1, 2].map(i => x['c' + i]); j.hips.userData.y = h0; R.apre = 0; R.zampe = { h: .5, z: -.25, b: .42, f: .5, a: .5, torso: 1.42, testa: -1.15, fuori: { a: .8, b: 1.6 }, avanti: { a: .3, b: -.05 }, gomito: 1.6 };
   const bocca = new THREE.Group(); bocca.position.set(0, -.004, .012); j.jaw.add(bocca); const b = new THREE.Mesh(GEO.sph, new THREE.MeshBasicMaterial({ color: 0x5a1a22 })); b.scale.set(.036, .032, .014); bocca.add(b); for (const s of [-1, 1]) { const d = new THREE.Mesh(GEO.cone, new THREE.MeshBasicMaterial({ color: 0xfffaf0 })); d.scale.set(.009, .022, .006); d.position.set(s * .018, .018, .013); d.rotation.x = Math.PI; bocca.add(d); }
   R.pose = function (P, dt, l) {
     const quad = P.torso?.[0] > 1.05 && P.kL?.[0] === .35 && P.head?.[0] === -1.05; j.hips.userData.y = h0 - (quad ? .2 : 0); if (quad) { P.torso[0] -= .4; P.head = [-.7]; for (const n of ['aL', 'aR', 'bL', 'bR']) P[n][0] += .3; }

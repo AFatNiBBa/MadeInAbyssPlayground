@@ -2,7 +2,7 @@
 # Coordinate "da gioco": x = sinistra del personaggio, y = alto, z = avanti. Misure prese dalla tavola (400 px = 1).
 import bpy, bmesh, numpy as np, math, os, json, base64, sys
 from mathutils import Vector, Matrix
-D = os.path.dirname(os.path.abspath(__file__)); bpy.ops.wm.read_factory_settings(use_empty=True); C = bpy.context
+D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, D); import testa as TT; bpy.ops.wm.read_factory_settings(use_empty=True); C = bpy.context
 def B(p): return Vector((p[0], -p[2], p[1]))
 def ob(name, bm): m = bpy.data.meshes.new(name); bm.to_mesh(m); bm.free(); o = bpy.data.objects.new(name, m); C.scene.collection.objects.link(o); return o
 def ell(bm, c, r, seg=16, rings=10, rot=None):
@@ -61,24 +61,19 @@ tor(bm, (0, 1.712, -.345), .15, .018, seg=36, rs=8)
 cyl(bm, (0, 2.06, -.045), .08, .035, 'y'); cyl(bm, (0, 2.09, -.03), .03, .08, 'y', seg=14); ell(bm, (0, 2.145, -.005), (.078, .078, .075), 20, 14); cyl(bm, (0, 2.145, .055), .085, .09, 'z', seg=32); tor(bm, (0, 2.145, .1), .083, .015, seg=32, rs=8)
 o = ob('anello', bm); parts.append((o, 0, 'head', 1))
 bm = bmesh.new(); cyl(bm, (0, 2.145, .1), .072, .02, 'z', seg=28); parts.append((ob('luce', bm), 3, 'head', 0))
-# --- testa tonda, guance piene ---
-bm = bmesh.new(); ell(bm, (0, 1.72, -.03), (.198, .19, .175), 26, 20); path(bm, [(0, 1.64, 0, .192, .1, .15), (0, 1.565, .025, .14, .075, .12)]); ell(bm, (0, 1.61, .152), (.009, .009, .01)); path(bm, [(0, 1.55, -.03, .07, .05, .07), (0, 1.38, -.04, .07, .05, .07)])
-o = ob('testa', bm); remesh(o, .011, 5, 3600); parts.append((o, 1, 'head', 0))
-# --- capelli: ciocche affusolate ---
-def lock(bm, pts, w, t):  # nastro spesso con punta
-    n = 9; P = [Vector(p) for p in pts]; ring = []
-    def bez(u): return (1-u)**2*P[0] + 2*u*(1-u)*P[1] + u*u*P[2]
-    for i in range(n):
-        u = i/(n-1); p = bez(u); d = (bez(min(1, u+.02)) - bez(max(0, u-.02))).normalized(); out = Vector((p.x, .0, p.z+.03)).normalized(); side = d.cross(out).normalized(); out = side.cross(d).normalized(); k = (1 - u**2.2)*(.75+.5*math.sin(math.pi*min(1, u*1.3))) + .015
-        ring.append([bm.verts.new(B(p + side*w*k*math.cos(a) + out*t*k*math.sin(a))) for a in [j/8*2*math.pi for j in range(8)]])
-    for a, b in zip(ring, ring[1:]):
-        for j in range(8): bm.faces.new([a[j], a[(j+1) % 8], b[(j+1) % 8], b[j]])
-    bm.faces.new(ring[0]); bm.faces.new(ring[-1])
-bm = bmesh.new(); ell(bm, (0, 1.735, -.065), (.218, .205, .165), 28, 20)
-for x0, x1, y1, w in ((-.155, -.17, 1.765, .044), (-.105, -.115, 1.79, .05), (-.05, -.05, 1.80, .05), (.005, .015, 1.785, .05), (.06, .07, 1.805, .05), (.115, .125, 1.785, .048), (.16, .175, 1.755, .042)): lock(bm, [(x0*.8, 1.90, .04), (x0*1.08, 1.915, .185), (x1, y1, .178 - abs(x1)*.5)], w, .024)
-for s in (1, -1):
-    lock(bm, [(s*.17, 1.85, .04), (s*.23, 1.72, .1), (s*.172, 1.57, .1)], .036, .024); lock(bm, [(s*.18, 1.82, 0), (s*.24, 1.66, .05), (s*.2, 1.52, .06)], .042, .026); lock(bm, [(s*.03, 1.9, .03), (s*.06, 1.965, .12), (s*.12, 1.9, .16)], .03, .018)
-o = ob('capelli', bm); parts.append((o, 2, 'head', 0))
+# --- testa (proporzioni comuni in testa.py) ---
+bm = TT.testa(B, 1.495, .425, -.035, tondo=.2); path(bm, [(0, 1.58, -.06, .05, .05, .05), (0, 1.38, -.05, .055, .05, .055)]); parts.append((ob('testa', bm), 1, 'head', 0))
+# --- capelli: caschetto a ciocche, frangia piena fin sopra gli occhi, ciocche ai lati del viso ---
+rng = np.random.default_rng(3); bm = bmesh.new(); ell(bm, (0, 1.728, -.066), (.186, .205, .2), 30, 20); CE = (0, 1.70, -.06)
+def giu(az, y0, y1, r1, w):  # ciocca dalla nuca: scende lungo il cranio e la punta torna in fuori
+    sn, cs = math.sin(az), math.cos(az); p = lambda r, y: (sn*r*.95, y, -.066 + cs*r); TT.ciocca(bm, B, TT.bez(p(.15*(1.95-y0)/.1 + .02, y0), p(.205, y0 - .025), p(.185, y1 + .06), p(r1, y1)), w, .022, CE, 10)
+for i in range(11): giu(math.pi + (i-5)*.34 + rng.uniform(-.04, .04), 1.85, 1.535 + rng.uniform(-.02, .02), .25, .058)
+for i in range(10): giu(math.pi + (i-4.5)*.37 + rng.uniform(-.05, .05), 1.89, 1.60 + rng.uniform(-.025, .03), .258, .06)
+for i in range(9): giu(math.pi + (i-4)*.44 + rng.uniform(-.05, .05), 1.925, 1.70 + rng.uniform(-.03, .03), .25, .066)
+for s in (1, -1):  # ciocche che incorniciano le guance
+    TT.ciocca(bm, B, TT.bez((s*.10, 1.90, .04), (s*.185, 1.80, .135), (s*.158, 1.64, .145), (s*.150, 1.535, .125)), .04, .02, CE, 10); TT.ciocca(bm, B, TT.bez((s*.13, 1.88, 0), (s*.215, 1.78, .06), (s*.19, 1.62, .08), (s*.20, 1.515, .075)), .048, .022, CE, 10)
+for x0, x1, y1, w in ((-.13, -.150, 1.715, .045), (-.095, -.112, 1.738, .05), (-.055, -.066, 1.735, .05), (-.015, -.018, 1.722, .05), (.03, .032, 1.738, .05), (.07, .082, 1.735, .05), (.108, .128, 1.73, .048), (.135, .158, 1.71, .042)): TT.ciocca(bm, B, TT.bez((x0*.3, 1.938 - x0*x0, -.06), (x0*.85, 1.955 - 4.5*x0*x0, .07), (x0*1.2, 1.85, .172), (x1, y1, .176-abs(x1)*.35)), w, .02, CE, 9, .85)
+parts.append((ob('capelli', bm), 2, 'head', 0))
 # --- cintura, borsa, argano ---
 bm = bmesh.new(); tor(bm, (0, .985, -.03), .205, .042, 1.0, .77, 0, 'y', 48, 8)
 for v in bm.verts:
@@ -124,7 +119,7 @@ out = {}; tot = 0
 for o, mat, bone, side in parts:
     me = o.data; bmx = bmesh.new(); bmx.from_mesh(me); bmesh.ops.triangulate(bmx, faces=bmx.faces[:]); bmesh.ops.recalc_face_normals(bmx, faces=bmx.faces[:]); bmx.to_mesh(me); bmx.free()
     n = len(me.loops); co = np.empty(len(me.vertices)*3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); me.polygons.foreach_set('use_smooth', [True]*len(me.polygons))
-    if o.name in ('argani', 'borsa', 'cintura', 'anello', 'luce', 'elmo', 'collare', 'lanciaO', 'lanciaF'): me.set_sharp_from_angle(angle=math.radians(42))
+    if o.name in ('argani', 'borsa', 'cintura', 'anello', 'luce', 'elmo', 'collare', 'lanciaO', 'lanciaF', 'capelli'): me.set_sharp_from_angle(angle=math.radians(42))
     vi = np.empty(n, int); me.loops.foreach_get('vertex_index', vi); nr = np.array([l.vector for l in me.corner_normals]); vn = np.array([v.normal for v in me.vertices]); g = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1)
     key = np.concatenate([vi[:, None], np.round(nr*50).astype(int)], 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); P = g(co[vi[first]]); Nn = g(nr[first]); S = g(vn[vi[first]]); I = inv.ravel().astype(np.uint16); assert len(P) < 65536
     e = lambda a, t: base64.b64encode(a.astype(t).tobytes()).decode(); d = dict(mat=mat, bone=bone, side=side, p=e(P, '<f4'), n=e(np.round(Nn*127), 'i1'), s=e(np.round(S*127), 'i1'), i=e(I, '<u2'))

@@ -18,10 +18,10 @@
 </g></defs>
 <rect width="1024" height="1024" fill="#c39584"/>
 <path d="M0,0 H1024 V330 L900,250 L820,330 L744,226 L640,318 L560,214 L512,352 L452,214 L380,318 L280,226 L204,330 L120,250 L0,330Z" fill="#8f5f56" opacity=".55"/>
-<use xlink:href="#occhio" transform="translate(733,462) scale(1.1)"/><use xlink:href="#occhio" transform="translate(291,462) scale(-1.1,1.1)"/>
-<path d="M512,640 L525,664 L502,666Z" fill="#8f5a50"/><path d="M500,667 Q508,673 518,667" stroke="#4a2020" stroke-width="5" fill="none" stroke-linecap="round"/>
-<g transform="translate(512,776) scale(.74) translate(-512,-800)"><path d="M446,800 C478,786 500,792 512,795 C524,792 548,786 580,800 C556,820 534,825 512,825 C490,825 468,820 446,800Z" fill="#3c1217"/><path d="M540,791 L564,795 L551,816Z" fill="#fff8ea"/>
+<use xlink:href="#occhio" transform="translate(745,490) scale(.92)"/><use xlink:href="#occhio" transform="translate(279,490) scale(-.92,.92)"/>
+<path d="M512,664 L521,684 L503,686Z" fill="#8f5a50"/><path d="M502,687 Q510,692 519,687" stroke="#4a2020" stroke-width="5" fill="none" stroke-linecap="round"/>
+<g transform="translate(512,792) scale(.62) translate(-512,-800)"><path d="M446,800 C478,786 500,792 512,795 C524,792 548,786 580,800 C556,820 534,825 512,825 C490,825 468,820 446,800Z" fill="#3c1217"/><path d="M540,791 L564,795 L551,816Z" fill="#fff8ea"/>
 <path d="M438,800 C476,782 500,789 512,792 C524,789 550,782 588,800" stroke="#2a1012" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M486,856 Q512,864 538,856" stroke="#a06a5c" stroke-width="9" fill="none" stroke-linecap="round"/></g>
-<g fill="#d0705e" opacity=".28"><ellipse cx="258" cy="672" rx="86" ry="38"/><ellipse cx="766" cy="672" rx="86" ry="38"/></g>
-<g stroke="#8a4440" stroke-width="7" stroke-linecap="round" transform="translate(-22,-40)"><path d="M806,744 L858,716"/><path d="M816,768 L874,738"/></g>
+<g fill="#d0705e" opacity=".28"><ellipse cx="276" cy="660" rx="74" ry="32"/><ellipse cx="748" cy="660" rx="74" ry="32"/></g>
+<g stroke="#8a4440" stroke-width="7" stroke-linecap="round" transform="translate(-46,-46)"><path d="M806,744 L858,716"/><path d="M816,768 L874,738"/></g>
 </svg>

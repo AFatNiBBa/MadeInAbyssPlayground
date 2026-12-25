@@ -44,7 +44,7 @@ for n in ('piante', 'fronde', 'alberi'):
         a = load(n)[..., :3]; ex = np.maximum(0, np.minimum(a[..., 0], a[..., 2]) - a[..., 1]); al = 1 - np.clip((ex - .16) / .4, 0, 1); a[..., 0] -= ex*.9; a[..., 2] -= ex*.9; v = np.s_[:512] if n == 'piante' else np.s_[:0] if n == 'alberi' else np.s_[:]; g = a[v][..., 1]; a[v][..., 0] = np.minimum(a[v][..., 0], g*1.08); a[v][..., 2] = np.minimum(a[v][..., 2], g*.8); a[..., 2] = np.minimum(a[..., 2], a[..., 1]*.92) if n == 'alberi' else a[..., 2]; c, m = bleed(a, al > .95, 24); c = np.where((al > .95)[..., None], a, c); save(n, rgba(grade(c, .88, 1.06), al), True, 88)
 if do('effetti'):
     a = load('effetti')[..., :3].max(-1); c = np.clip(.45 + a*.6, 0, 1); save('effetti', rgba(np.dstack([c]*3), np.clip((a - .04)*1.5, 0, 1)), True, 88)
-for n in ('lontano', 'volto4'):
+for n in ('lontano',):
     if do(n) and os.path.exists(os.path.join(A, n + '.webp')): save(n, load(n), q=88)
 def piatto(a, r):  # colori stesi: ogni punto prende la media del quadrante più uniforme attorno a sé (i contorni restano netti)
     I = lambda x: np.pad(x, ((r+1, r), (r+1, r)) + ((0, 0),)*(x.ndim-2), 'edge').astype(np.float64).cumsum(0).cumsum(1); h, w = a.shape[:2]; S1, S2 = I(a), I((a**2).sum(-1)); n = (r+1)**2; best = np.full((h, w), 1e9); out = a.copy()
@@ -57,6 +57,7 @@ def netto(a):  # campiture piatte, ma le linee d'inchiostro restano; il lino chi
 for n in ('ottone', 'sciro', 'scheggia', 'lanternaio', 'spacca', 'tessi', 'campanaro'):
     if do(n): a = load(n)[..., :3]; a = netto(a) if n == 'scheggia' else a; fg = erode(~background(a, .05), 3); c, m = bleed(a, fg, 90); c[m == 0] = a[fg].mean(0); save(n, rgba(c, np.ones(m.shape)), q=90)
 if do('ottone_v'): save('ottone_v', load('ottone_v'), q=88)
+if do('brina_v'): save('brina_v', load('brina_v', '.png'), q=92)
 if do('scheggia_v'): save('scheggia_v', load('scheggia_v', '.png'), q=92)
 for n, sa, g, t in (('sale', .95, .84, (1, .96, 1)), ('legno', .85, 1.55, (1.04, .98, .92)), ('tronco', .72, 1.05, (1, .98, 1)), ('sabbia', .7, 1.0, (1, .99, 1.02)), ('soffitto', .75, 1.1, (1, 1, 1.02)), ('ardesia', .85, 1.25, (1, 1, 1)), ('lume', .95, 1.2, (1, 1, 1)), ('fregio', .7, 1.05, (1, .99, 1.02)), ('tegole', .8, 1.05, (1, 1, 1)), ('intonaco', .75, 1.0, (1, 1, 1))):
     if do(n): c = seamless(grade(load(n)[..., :3], sa, g, t)); save(n, rgba(half(c), np.ones((512, 512))), q=88)

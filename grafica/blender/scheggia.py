@@ -1,8 +1,8 @@
 # Scheggia: ragazza lupo di sedici anni a quattro braccia, personaggio di prova. Misure dalla tavola scheggia (400 px = 1)
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from kit import *
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from kit import *; import testa as TT
 from mathutils.kdtree import KDTree
 A = .594; DX, DY = math.sin(A), -math.cos(A); SP, OM, ME = (.21, 1.5), .25, .21  # direzione delle braccia nella tavola, spalla, lunghezze
-J = dict(hips=[None, 0, .8, -.02, 0], torso=['hips', 0, .95, -.02, 0], head=['torso', 0, 1.72, -.02, 0], jaw=['head', 0, 1.805, .17, 0], q0=['head', 0, 1.9, -.2, 0], q1=['q0', 0, 1.5, -.34, 0], q2=['q1', 0, 1.05, -.38, 0])
+J = dict(hips=[None, 0, .8, -.02, 0], torso=['hips', 0, .95, -.02, 0], head=['torso', 0, 1.72, -.02, 0], jaw=['head', 0, 1.805, .188, 0], q0=['head', 0, 1.9, -.2, 0], q1=['q0', 0, 1.5, -.34, 0], q2=['q1', 0, 1.05, -.38, 0])
 P2 = lambda u, s, o=SP: (s*(o[0]+DX*u), o[1]+DY*u)
 for n, s in (('L', 1), ('R', -1)):  # a: braccio davanti; b, m, f: braccio dietro, con un'articolazione in più
     J['a'+n] = ['torso', s*SP[0], SP[1], .115, s*A]; J['e'+n] = ['a'+n, *P2(OM, s), .115, s*A]; J['b'+n] = ['torso', s*SP[0], SP[1], -.17, s*A]; J['m'+n] = ['b'+n, *P2(ME, s), -.17, s*A]; J['f'+n] = ['m'+n, *P2(2*ME, s), -.17, s*A]
@@ -27,27 +27,12 @@ bm = bmesh.new(); tor(bm, (0, 1.208, -.02), .262, .017, 1, .81, 0, 'y', 40, 8); 
 def gobbe(k): return lambda a: 1 + k*sum(math.exp(-((abs(math.atan2(math.sin(a), math.cos(a))) - c)/.3)**2) for c in (.86, 2.32))
 bav = lambda a: -.045*math.cos(a)
 or2 = lambda a: -.15*abs(math.cos(a))**3 + .035*abs(math.sin(a))**4 + dente(17, .05, .3)(a); bm = bmesh.new()
-giro(bm, [(.13, .12, 1.66, None, None), (.18, .165, 1.7, None, bav), (.21, .195, 1.725, None, bav), (.24, .222, 1.7, None, bav), (.228, .208, 1.668, None, None), (.264, .238, 1.645, None, None), (.25, .215, 1.625, None, None), (.29, .23, 1.598, gobbe(.2), None), (.325, .24, 1.54, gobbe(.34), None), (.34, .258, 1.47, gobbe(.36), or2), (.32, .24, 1.475, gobbe(.35), or2), (.29, .21, 1.54, gobbe(.3), None), (.15, .14, 1.62, None, None)], 68)
+giro(bm, [(.13, .12, 1.63, None, None), (.17, .155, 1.665, None, bav), (.2, .185, 1.69, None, bav), (.232, .215, 1.672, None, bav), (.226, .206, 1.655, None, None), (.264, .238, 1.645, None, None), (.25, .215, 1.625, None, None), (.29, .23, 1.598, gobbe(.2), None), (.325, .24, 1.54, gobbe(.34), None), (.34, .258, 1.47, gobbe(.36), or2), (.32, .24, 1.475, gobbe(.35), or2), (.29, .21, 1.54, gobbe(.3), None), (.15, .14, 1.62, None, None)], 68)
 K.add('scialle', bm, 'torso', R=lambda P, N, W: (np.stack([P[:, 0]*.88, np.minimum(P[:, 1] + .035*sm(1.55, 1.65, P[:, 1]), 1.735), P[:, 2]*.95], 1), W))
-# --- testa: anelli dal cranio al mento. Per ogni altezza (sul davanti): mezza larghezza, sporgenza davanti, sporgenza dietro, quanto risale dietro
-VISO = [(2.225, .03, .03, .03, 0), (2.215, .08, .08, .09, 0), (2.18, .138, .125, .155, 0), (2.12, .175, .158, .198, 0), (2.05, .189, .172, .218, 0), (1.98, .191, .173, .22, 0), (1.92, .191, .169, .212, .01), (1.875, .189, .167, .19, .03), (1.835, .180, .165, .165, .055), (1.80, .159, .161, .14, .08), (1.772, .128, .157, .12, .10), (1.750, .091, .149, .10, .117), (1.735, .053, .135, .085, .13), (1.7315, .023, .114, .07, .135)]
-bm = bmesh.new(); NA, NR = 56, 44; tv = np.linspace(0, len(VISO)-1, NR)
-def anello(t):  # interpolazione morbida tra gli anelli
-    i = min(int(t), len(VISO)-2); f = t-i; p = [np.array(VISO[max(0, min(len(VISO)-1, i+k))]) for k in (-1, 0, 1, 2)]; return .5*((2*p[1]) + (p[2]-p[0])*f + (2*p[0]-5*p[1]+4*p[2]-p[3])*f*f + (3*p[1]-p[0]-3*p[2]+p[3])*f**3)
-RG = []
-for t in tv:
-    y, w, zf, zb, su = anello(t); r = []
-    for k in range(NA):
-        a = k/NA*tau; sn, cs = math.sin(a), math.cos(a); e = .9; x = w*math.copysign(abs(sn)**e, sn); z = (zf*abs(cs)**(.92 + .38*float(sm(1.86, 1.76, y))) if cs > 0 else -zb*abs(cs)**.92); yy = y + su*((1-cs)/2)**1.7
-        if cs > 0:  # nasino, incavo degli occhi, labbra e mento appena accennati
-            z += .036*math.exp(-((x/.017)**2) - ((yy-1.862)/(.015 if yy < 1.862 else .036))**2) - .008*math.exp(-(((abs(x)-.09)/.05)**2) - ((yy-1.945)/.045)**2) + .005*math.exp(-((x/.035)**2) - ((yy-1.808)/.014)**2) + .005*math.exp(-((x/.05)**2) - ((yy-1.755)/.016)**2) + .006*math.exp(-(((abs(x)-.115)/.045)**2) - ((yy-1.86)/.035)**2)
-        r.append(bm.verts.new(B((x, yy, z))))
-    RG.append(r)
-for a, b in zip(RG, RG[1:]):
-    for k in range(NA): bm.faces.new([a[k], a[(k+1) % NA], b[(k+1) % NA], b[k]])
-bm.faces.new(RG[0]); bm.faces.new(RG[-1]); K.add('testa', bm, 'head', mat=1)
+# --- testa (proporzioni comuni in testa.py) ---
+bm = TT.testa(B, 1.7315, .4935, -.025); K.add('testa', bm, 'head', mat=1)
 # collo: segue la testa in alto e il busto in basso, così non esce dallo scialle
-bm = bmesh.new(); giro(bm, [(.03, .03, 1.86, None, None), (.062, .064, 1.85, None, None), (.058, .06, 1.8, None, None), (.057, .06, 1.74, None, None), (.06, .062, 1.68, None, None), (.075, .072, 1.62, None, None), (.1, .085, 1.55, None, None)], 24); [setattr(v, 'co', v.co + B((0, 0, -.015))) for v in bm.verts]
+bm = bmesh.new(); giro(bm, [(.03, .03, 1.86, None, None), (.062, .064, 1.85, None, None), (.058, .06, 1.8, None, None), (.057, .06, 1.74, None, None), (.06, .062, 1.68, None, None), (.075, .072, 1.62, None, None), (.1, .085, 1.55, None, None)], 24); [setattr(v, 'co', v.co + B((0, 0, -.042))) for v in bm.verts]
 K.add('collo', bm, 'head', mat=1, R=lambda P, N, W: (np.stack([P[:, 0], P[:, 1], P[:, 2]*0 - 1], 1), W), skin=lambda P: (lambda t: pesi(dict(head=t, torso=1-t)))(sm(1.63, 1.84, P[:, 1])))
 # --- pelo: ciocche affusolate. Ogni vertice porta (lungo la ciocca, di traverso, tinta) al posto della posizione sulla tavola
 class Pelo:
@@ -82,9 +67,9 @@ for i in range(12): az = math.pi + (i-5.5)*.215 + rng.uniform(-.05, .05); giu(az
 for i in range(13): az = math.pi + (i-6)*.27 + rng.uniform(-.05, .05); giu(az, .62, 1.6 + rng.uniform(-.05, .06), 1.05, (i-6)*.35, .092)
 for i in range(12): az = math.pi + (i-5.5)*.36 + rng.uniform(-.05, .05); giu(az, .95, 1.8 + rng.uniform(-.04, .05), .75, (i-5.5)*.2, .085)
 for s in (1, -1):  # ciocche ai lati del viso, fino al petto
-    C.ciocca(bez((s*.17, 2.12, .07), (s*.235, 1.98, .15), (s*.185, 1.74, .215), (s*.235, 1.36, .29)), .06, .028, CE, 10); C.ciocca(bez((s*.2, 2.08, .02), (s*.33, 1.95, .06), (s*.27, 1.72, .17), (s*.36, 1.53, .235)), .06, .03, CE, 10); C.ciocca(bez((s*.15, 2.16, .08), (s*.215, 2.06, .17), (s*.175, 1.92, .195), (s*.2, 1.80, .19)), .055, .024, CE, 9)
+    C.ciocca(bez((s*.17, 2.12, .07), (s*.235, 1.98, .15), (s*.185, 1.74, .215), (s*.235, 1.36, .29)), .06, .028, CE, 10); C.ciocca(bez((s*.2, 2.08, .02), (s*.33, 1.95, .06), (s*.27, 1.72, .17), (s*.36, 1.53, .235)), .06, .03, CE, 10); C.ciocca(bez((s*.14, 2.16, .08), (s*.212, 2.06, .17), (s*.172, 1.92, .19), (s*.185, 1.79, .165)), .055, .024, CE, 9)
     C.ciocca(bez((s*.21, 2.06, -.03), (s*.33, 1.98, 0), (s*.34, 1.8, .02), (s*.53, 1.79, -.02)), .065, .03, CE, 9); C.ciocca(bez((s*.2, 2.12, -.05), (s*.31, 2.1, -.03), (s*.37, 1.98, -.02), (s*.53, 2.02, -.07)), .055, .028, CE, 8)
-for x0, x1, y1, w in ((-.15, -.2, 1.955, .062), (-.115, -.15, 1.985, .07), (-.075, -.095, 1.975, .068), (-.035, -.04, 1.945, .062), (.0, .012, 1.905, .06), (.04, .05, 1.965, .066), (.08, .105, 1.985, .07), (.118, .152, 1.975, .068), (.152, .205, 1.945, .06)): C.ciocca(bez((x0*.55, 2.245, .0), (x0*1.05, 2.275, .16), (x0*1.25, 2.13, .222), (x1, y1, .222-abs(x1)*.35)), w, .022, CE, 9)
+for x0, x1, y1, w in ((-.15, -.2, 1.955, .062), (-.115, -.15, 1.985, .07), (-.075, -.095, 1.975, .068), (-.035, -.04, 1.945, .062), (.0, .012, 1.905, .06), (.04, .05, 1.965, .066), (.08, .105, 1.985, .07), (.118, .152, 1.975, .068), (.152, .205, 1.945, .06)): C.ciocca(bez((x0*.55, 2.245, .0), (x0*1.05, 2.28, .17), (x0*1.25, 2.13, .238), (x1, y1, .236-abs(x1)*.35)), w, .022, CE, 9)
 for i in range(9): az = i/9*tau + .3; C.ciocca(bez(sul(az, 1.35, .95), sul(az, .95, 1.17), sul(az+.2, .5, 1.13)), .085, .028, CE, 8)
 def wc(P):  # la criniera segue la testa in alto e i tre snodi scendendo
     y = P[:, 1]; a = sm(1.98, 1.78, y); b = sm(1.72, 1.3, y); c = sm(1.25, .85, y); return pesi(dict(head=1-a, q0=a*(1-b), q1=a*b*(1-c), q2=a*b*c))
@@ -125,20 +110,22 @@ for n, s in (('L', 1), ('R', -1)):
     for dx in (-.055, 0, .055): blade(bm, (s*(.276+dx), .045, .2-abs(dx)*.35), (s*(.278+dx*1.2), .008, .285-abs(dx)*.4), .016, .015, (1, 0, 0), .35, .9)
     K.add('unghie'+n, bm, 'k'+n, mat=2, sharp=70)
 # --- da bambina (misure della tavola) a sedicenne: gambe e busto più lunghi, testa più piccola, arti più lunghi e sottili
-Y = lambda y: np.interp(y, [-1, .1, .74, 1.2, 1.58, 1.72, 3], [-1, .1, 1.02, 1.52, 1.915, 2.05, 3.176]); RK = lambda y: np.interp(y, [1.45, 1.7], [1, .9]); J0 = {n: Vector(j[1:4]) for n, j in J.items()}
-def corpo(P): k = RK(P[:, 1]); return np.stack([P[:, 0]*k, Y(P[:, 1]), -.02 + (P[:, 2]+.02)*k], 1)
+Y = lambda y: np.interp(y, [-1, .1, .42, .74, 1.2, 1.58, 1.7315, 3], [-1, .115, .76, 1.31, 1.70, 2.09, 2.215, 3.204]); RK = lambda y: np.interp(y, [1.5, 1.7], [1, .79]); J0 = {n: Vector(j[1:4]) for n, j in J.items()}
+def corpo(P): k = RK(P[:, 1]); return np.stack([P[:, 0]*k*(1 - .11*sm(1.2, 1.42, P[:, 1])*sm(1.72, 1.6, P[:, 1])), Y(P[:, 1]), -.02 + (P[:, 2]+.02)*k], 1)
 def braccio(P, o, n, kl, kp): d = np.array([DX if o[-1] == 'L' else -DX, DY, 0]); q = P - np.array(J0[o]); u = q @ d; return np.array(n) + d*(u*kl)[:, None] + (q - u[:, None]*d)*kp
 J1 = {}
 for n in J:
     b = n[:-1]; pa = J[n][0]
-    if b in 'emf' and len(n) == 2: J1[n] = braccio(np.array([J0[n]]), pa, J1[pa], 1.2, 1)[0]
+    if b in 'emf' and len(n) == 2: J1[n] = braccio(np.array([J0[n]]), pa, J1[pa], 1.5 if b == 'e' else 1.25, 1)[0]
     else: J1[n] = corpo(np.array([J0[n]]))[0]
 def piega(nome, osso, P):
     b = osso[:-1]
-    if len(osso) == 2 and b in 'abm': return braccio(P, osso, J1[osso], 1.2, .88)
-    if len(osso) == 2 and b in 'ef': return braccio(P, osso, J1[osso], 1.1, .9)
+    if len(osso) == 2 and b in 'abm': return braccio(P, osso, J1[osso], 1.5 if b == 'a' else 1.25, .76)
+    if len(osso) == 2 and b in 'ef': return braccio(P, osso, J1[osso], 1.18, .82)
     if len(osso) == 2 and b in 'lk': s = 1 if osso[1] == 'L' else -1; c = s*np.interp(P[:, 1], [.06, .42, .74], [.262, .218, .15]); return np.stack([c*.92 + (P[:, 0]-c)*.84, Y(P[:, 1]), -.02 + (P[:, 2]+.02)*.88], 1)
-    return corpo(P)
+    q = corpo(P)
+    if nome == 'tunica': q[:, 1] -= .16*sm(1.0, .62, P[:, 1])  # l'orlo resta vicino al ginocchio
+    return q
 for n in ('kL', 'kR', 'lL', 'lR'): J1[n][0] *= .92
 for n, j in J.items(): j[1:4] = [float(v) for v in J1[n]]
 K.piega = piega; K.save()
