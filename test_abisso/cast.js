@@ -166,7 +166,7 @@ async function avviaAbisso() {
       ['Pugni meccanici','Pugno telescopico','Presa e oscillazione','Richiamo del braccio','Afferra / lascia','Lancio','Sovraccarico (attiva / disattiva)','Inceneritore']],
     ottone: ['Bondrewd', 'Fischietto bianco · reliquie', 2.45,
       'Combina il colpo di coda con le armi degli avambracci. Sparagmos concentra il danno in un raggio continuo.',
-      'Premi {e} per avvolgere il bersaglio con Far Caress. Premi di nuovo {e} per stringere e staccare la rete. Tieni {f} per mantenere il raggio.',
+      'Premi {e} per spingere il bersaglio contro terra o un muro con Far Caress. Premi di nuovo {e} per stringere e staccare la rete. Tieni {f} per mantenere il raggio.',
       ['Pugni / fendenti','Spazzata di coda','Far Caress','Raffica di reliquie','Lame degli avambracci','Sparagmos']],
     sciro: ['Faputa', 'Principessa degli Hollow · assalto', 1.87,
       'Attacca con quattro braccia e rigenerati divorando i nemici. Il grido colpisce chi ti circonda.',
@@ -322,6 +322,7 @@ async function avviaAbisso() {
   anchorMesh = () => {};
   Chain = CavoReg;
   installaLegatura(Player.prototype);
+  installaVincoloCaress();
   installaContattoReg(Player.prototype);
   const dispose = Player.prototype.dispose;
   Player.prototype.dispose = function(){

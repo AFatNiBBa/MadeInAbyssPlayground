@@ -1,23 +1,70 @@
-// Far Caress. La rete aperta non blocca il bersaglio: rimane elastica
-// e lo segue fino alla seconda pressione, che la stringe e la sgancia.
 function comandoFarCaress(p,i){
   if(!i.pE || p.hp<=0)return;
-  if(p.rete){
-    p.rete.chiudi=true;
-    return;
-  }
+  if(p.rete){p.rete.chiudi=true;return;}
   if(p.cd.e>0)return;
   const a=p.aim(45,.08);
-  p.rete={fase:'ugello',t:0,punto:a.point.clone(),bersaglio:a.e,chiudi:false};
+  p.rete={fase:'ugello',t:0,punto:a.point.clone(),bersaglio:a.e,superficie:a.normal,chiudi:false};
   p.turn(a.point.clone().sub(p.center()));
   Snd.play('clank');
+}
+
+// La presa è un vincolo fisico indipendente dalla mano e dalla vecchia rete gialla.
+function installaVincoloCaress(){
+  const update=Enemy.prototype.update;
+  Enemy.prototype.update=function(dt){
+    const r=this.vincoloCaress;
+    if(r){
+      this.vel.set(0,0,0);
+      this.collaT=Math.max(this.collaT||0,dt+.001);
+    }
+    update.call(this,dt);
+    if(!r || this.dead)return;
+    this.pos.copy(r.piede);
+    this.vel.set(0,0,0);
+    this.rig.root.position.copy(this.pos);
+    if(r.fase==='stretta' || r.fase==='staccata'){
+      const k=r.fase==='staccata'?1:smooth(0,.27,r.t);
+      // Comprimi lungo la normale al piano, senza spostare la base dei piedi.
+      const n=r.normale;
+      if(n.y>.5)this.rig.root.scale.y*=1-.36*k;
+      else{
+        const locale=n.clone().applyQuaternion(this.rig.root.quaternion.clone().invert());
+        this.rig.root.scale.x*=1-.28*k*locale.x**2;
+        this.rig.root.scale.z*=1-.28*k*locale.z**2;
+        this.rig.root.position.addScaledVector(n,-.24*this.hw*k);
+      }
+    }
+  };
+}
+
+function liberaCaress(r){
+  if(r.bersaglio?.vincoloCaress===r)delete r.bersaglio.vincoloCaress;
+}
+
+function ancoraCaress(r,e){
+  const c=e.center(), giu=V(0,-1,0);
+  const fronte=r.dir.clone().setY(0);
+  const muro=fronte.lengthSq()>.01 && r.dir.y>-.45 && World.ray(c,fronte.normalize(),12);
+  const colpo=muro && Math.abs(muro.normal.y)<.5?muro:World.ray(c,giu,55);
+  if(!colpo)return false;
+  r.bersaglio=e;
+  r.normale=colpo.normal.clone();
+  r.piede=e.pos.clone();
+  r.dest=colpo.point.clone().addScaledVector(UP,-e.hc);
+  if(r.normale.y>.5)r.dest.y=colpo.point.y+.025;
+  else r.dest.addScaledVector(r.normale,e.hw+.025);
+  r.raggio=Math.max(.65,e.radius,e.hw);
+  r.altezza=r.normale.y>.5?e.h:e.hw*2;
+  r.fase='spinta';r.t=0;
+  e.vincoloCaress=r;
+  return true;
 }
 
 function passoFarCaress(p,dt,mano){
   const r=p.rete;
   if(!r)return;
-  const fase=f=>{r.fase=f;r.t=0};
   const termina=()=>{
+    if(r.fase!=='staccata')liberaCaress(r);
     p.rete=null;
     p.cd.e=5*p.m.cd;
   };
@@ -26,7 +73,9 @@ function passoFarCaress(p,dt,mano){
   if(r.fase==='ugello'){
     if(r.t<.18)return;
     r.pos=mano.clone();
-    fase('volo');
+    r.dir=r.punto.clone().sub(mano).normalize();
+    r.normale=r.dir.clone().negate();
+    r.raggio=1;r.altezza=.15;r.fase='volo';r.t=0;
     Snd.play('net');
   }
   if(r.fase==='volo'){
@@ -34,133 +83,139 @@ function passoFarCaress(p,dt,mano){
     const d=fine.clone().sub(r.pos), dist=d.length(), passo=Math.min(dist,46*dt);
     if(dist>.001)d.normalize();
     const muro=dist>.001 && World.ray(r.pos,d,passo);
-    if(muro || r.t>1.3){
-      FX.puff(muro?muro.point:r.pos,5,0x443746,2,.22);
-      termina();return;
-    }
-    r.pos.addScaledVector(d,passo);
-    // Anche un nemico che attraversa il tiro può finire nella rete.
+    const prima=r.pos.clone();
+    r.pos.addScaledVector(d,muro?muro.dist:passo);
+    let preso=null, vicino=Infinity;
     for(const e of G.enemies){
-      if(e.dead || e.center().distanceTo(r.pos)>e.radius+.28)continue;
-      r.bersaglio=e;
-      r.pos.copy(e.center());
-      fase('aperta');
+      if(e.dead || e.vincoloCaress)continue;
+      const v=e.center().sub(prima), lungo=v.dot(d);
+      if(lungo<-.1 || lungo>vicino || (muro && lungo>muro.dist))continue;
+      v.addScaledVector(d,-clamp(lungo,0,passo));
+      if(v.length()<=e.radius+.85*smooth(0,.16,r.t)){preso=e;vicino=lungo;}
+    }
+    if(preso && ancoraCaress(r,preso))return;
+    if(muro || dist<=passo || r.t>1.3){
+      const n=muro?.normal || r.superficie;
+      if(!n){termina();return;}
+      r.bersaglio=null;
+      r.normale=n.clone();
+      r.pos.copy(muro?muro.point:r.punto);
+      r.fase='aperta';r.t=0;
+    }
+  }else if(r.fase==='spinta'){
+    const e=r.bersaglio, v=r.dest.clone().sub(r.piede);
+    const prova={pos:r.piede.clone(),hw:e.hw,h:e.h,fly:true,vel:v.clone().normalize().multiplyScalar(Math.min(34,v.length()/Math.max(dt,.001)))};
+    World.move(prova,dt);
+    const stop=prova.pos.distanceTo(r.piede)<.001 && dt>0;
+    r.piede.copy(prova.pos);
+    r.pos.copy(r.piede).addScaledVector(UP,e.hc);
+    if(r.piede.distanceTo(r.dest)<.04 || stop || r.t>1.8){
+      if(r.normale.y>.5)r.pos.copy(r.piede);
+      else r.pos.addScaledVector(r.normale,-e.hw);
+      r.fase='aperta';r.t=0;
+      FX.puff(r.pos,6,0x64596a,3,.35);
       Snd.play('net');
-      return;
     }
-    if(dist<=passo){termina();return;}
-  }
-  if(r.fase==='aperta' || r.fase==='stretta'){
-    const e=r.bersaglio;
-    r.pos.copy(e.center());
-    if(r.fase==='aperta'){
-      if(r.chiudi && r.t>=.22){
-        fase('stretta');
-        Snd.play('reel');
-      }else if(r.pos.distanceTo(mano)>55){termina();return;}
-    }
-    if(r.fase==='stretta'){
-      e.collaT=Math.max(e.collaT||0,.15);
-      if(r.t>=.24){
-        const durata=e.boss?1.5:4.5;
-        e.collaT=Math.max(e.collaT,durata);
-        p.rig.farCaress.stacca(e,durata);
-        Snd.play('clank');
-        termina();
-      }
-    }
+  }else if(r.fase==='aperta'){
+    if((r.chiudi || r.pos.distanceTo(mano)>55) && r.t>=.1){r.fase='stretta';r.t=0;Snd.play('reel');}
+
+  }else if(r.fase==='stretta' && r.t>=.27){
+    r.fase='staccata';
+    r.durata=r.bersaglio?.boss?1.5:4.5;
+    p.rig.farCaress.stacca(r);
+    Snd.play('clank');
+    termina();
   }
 }
 
-// Ogni faccia ha un'apertura arrotondata. Il bordo si allarga alle
-// giunzioni e si assottiglia a metà strada fra due nodi.
+// Un'unica superficie elastica aperta sul fondo. Le coordinate della trama
+// restano solidali con la membrana mentre questa si allarga e si appiattisce.
 function membranaCaress(){
-  const g=new THREE.IcosahedronGeometry(1,1);
+  const T=THREE,N=36,M=64;
+  const g=new T.PlaneGeometry(1,1,M,N);
   const a=g.attributes.position;
-  const celle=new THREE.BufferAttribute(new Float32Array(a.count*4),4);
-  const v=V();
-  for(let i=0;i<a.count;i++){
-    v.fromBufferAttribute(a,i);
-    const x=v.x,y=v.y,z=v.z;
-    v.add(V(.11*Math.sin(5*y+z),.105*Math.sin(6*z-x),.12*Math.cos(4*x-2*y))).normalize();
-    a.setXYZ(i,v.x,v.y,v.z);
-    celle.setXYZW(i,+(i%3===0),+(i%3===1),+(i%3===2),.08+.13*(.5+.5*Math.sin(Math.floor(i/3)*17.31)));
-  }
-  g.setAttribute('cella',celle);
-  const mat=new THREE.ShaderMaterial({
-    side:THREE.DoubleSide,transparent:true,depthWrite:false,
+  a.setUsage(T.DynamicDrawUsage);
+  const mat=new T.ShaderMaterial({
+    side:T.DoubleSide,transparent:true,depthWrite:false,
     uniforms:{opacita:{value:1}},
     vertexShader:`
-      attribute vec4 cella;
-      varying vec4 c;
-      varying vec3 p;
+      varying vec2 st;
+      varying vec3 v;
       void main(){
-        c=cella;
-        p=position;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        st=vec2(uv.x,1.-uv.y);
+        vec4 mv=modelViewMatrix*vec4(position,1.);
+        v=mv.xyz;
+        gl_Position=projectionMatrix*mv;
       }`,
     fragmentShader:`
       uniform float opacita;
-      varying vec4 c;
-      varying vec3 p;
+      varying vec2 st;
+      varying vec3 v;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(41.71,73.43)))*17361.24);}
       void main(){
-        float d=27.*c.x*c.y*c.z;
-        float bordo=c.w*(1.+.21*sin(p.y*19.+p.z*8.));
-        float aa=max(.002,fwidth(d));
-        float a=1.-smoothstep(bordo-aa,bordo+aa,d);
-        if(a<.03)discard;
-        float riflesso=exp(-abs(d/bordo-.63)*7.);
-        vec3 col=mix(vec3(.085,.061,.10),vec3(.29,.235,.29),.5+.5*p.y);
-        col+=vec3(.26,.24,.30)*riflesso*(.55+.45*sin(13.*p.x+7.*p.z));
-        gl_FragColor=vec4(col,a*opacita);
+        float a=st.x*6.2831853;
+        float t=st.y;
+        vec2 uv=vec2(st.x*11.+.37*sin(11.*t+2.*a),t*5.+.29*sin(4.*a+5.*t)+.19*cos(7.*a));
+        vec2 id=floor(uv);
+        float d=9.;
+        for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+          vec2 off=vec2(float(i),float(j)),cell=id+off;
+          cell.x=mod(cell.x,11.);
+          vec2 q=fract(uv)-off-.5;
+          q+=.29*(vec2(hash(cell),hash(cell+7.))-.5);
+          q.x+=q.y*(hash(cell+4.)-.5)*.8;
+          float taille=.23+.22*hash(cell+3.);
+          d=min(d,length(q*vec2(1.,.86))-taille);
+        }
+        d=max(d,max(.22-t,t-.97)*4.);
+        float aa=max(.008,fwidth(d));
+        float masque=smoothstep(-aa,aa,d);
+        vec3 n=normalize(cross(dFdx(v),dFdy(v)));
+        float eclat=pow(abs(dot(n,normalize(vec3(.4,.8,.25)))),6.);
+        vec3 c=vec3(.16,.127,.177)+vec3(.17,.14,.18)*eclat;
+        c+=vec3(.26,.21,.23)*exp(-abs(d-.045)*19.);
+        if(masque<.03)discard;
+        gl_FragColor=vec4(c,masque*opacita);
       }`
   });
-  const mesh=new THREE.Mesh(g,mat);
+  const mesh=new T.Mesh(g,mat);
+  mesh.frustumCulled=false;
   mesh.renderOrder=2;
-  return mesh;
-}
+  mesh.stendi=(r,mano,k)=>{
+    const n=r.normale, x=V().crossVectors(Math.abs(n.y)>.96?V(0,0,1):UP,n).normalize();
+    const y=V().crossVectors(n,x),v=V();
+    const volo=r.fase==='volo',inizio=volo?.12+.88*smooth(0,.16,r.t):1;
+    const largo=r.raggio*(2.12-.73*k)*inizio;
+    const h=r.altezza*(1.17-.43*k)+.1;
+    const apice=r.pos.clone().addScaledVector(n,h);
+    const bordo=r.pos.clone().addScaledVector(n,.035),cupola=V();
+    for(let i=0;i<=N;i++){
+      const u=i/N;
+      const curva=Math.sin(u*Math.PI*.5);
+      const quota=h*(Math.sqrt(1-curva**4)-1)+.035;
+      const raggio=largo*curva;
+      for(let j=0;j<=M;j++){
+        const ang=j/M*Math.PI*2;
+        const irregolare=1+.088*Math.sin(5*ang+u*3)+.066*Math.cos(9*ang-u*4)+.04*Math.sin(15*ang);
+        const dx=Math.cos(ang)*irregolare,dy=Math.sin(ang)*irregolare;
+        const raggiunto=.026+(largo-.026)*u**2.3;
 
-// Fascio di filamenti rastremati, aggiornati senza ricreare la geometria.
-function filiCaress(){
-  const N=20,M=7,L=6,g=new THREE.BufferGeometry(),idx=[];
-  const pos=new THREE.BufferAttribute(new Float32Array(M*(N+1)*L*3),3).setUsage(THREE.DynamicDrawUsage);
-  g.setAttribute('position',pos);
-  for(let k=0;k<M;k++)for(let i=0;i<N;i++)for(let j=0;j<L;j++){
-    const a=(k*(N+1)+i)*L,b=a+(j+1)%L;
-    idx.push(a+j,b,a+j+L,b,b+L,a+j+L);
-  }
-  g.setIndex(idx);
-  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x362b3b,roughness:.29,side:THREE.DoubleSide}));
-  m.frustumCulled=false;
-  m.stendi=(da,a,raggio,t)=>{
-    const d=a.clone().sub(da),len=d.length();
-    if(len<.01){m.visible=false;return;}
-    d.normalize();
-    const x=V().crossVectors(d,Math.abs(d.y)>.95?V(1,0,0):UP).normalize(),y=V().crossVectors(d,x);
-    const v=V();
-    for(let k=0;k<M;k++){
-      const ang=k*2*Math.PI/M;
-      const amp=k===0?0:.57+.29*Math.sin(k*7.7);
-      const fine=a.clone().addScaledVector(d,-raggio*Math.sqrt(1-amp*amp)*.94)
-        .addScaledVector(x,Math.cos(ang)*amp*raggio).addScaledVector(y,Math.sin(ang)*amp*raggio);
-      for(let i=0;i<=N;i++){
-        const u=i/N,b=ang+.55*Math.sin(u*6+t*3+k);
-        const w=.009+.012*(k===0?1:0)+.042*u**7+.011*(1-u)**5;
-        const larg=amp*Math.min(1,len*.25)*(.08*Math.sin(u*Math.PI)+.022);
-        v.lerpVectors(da,fine,u).addScaledVector(x,larg*Math.cos(b)).addScaledVector(y,larg*Math.sin(b));
-        v.y-=Math.min(.5,len*.025)*Math.sin(Math.PI*u);
-        for(let j=0;j<L;j++){
-          const theta=j*2*Math.PI/L,dx=w*Math.cos(theta),dy=w*Math.sin(theta);
-          pos.setXYZ((k*(N+1)+i)*L+j,v.x+x.x*dx+y.x*dy,v.y+x.y*dx+y.y*dy,v.z+x.z*dx+y.z*dy);
+        v.lerpVectors(mano,bordo,u).addScaledVector(x,dx*raggiunto).addScaledVector(y,dy*raggiunto);
+        if(!volo){
+          cupola.copy(apice).addScaledVector(n,quota)
+            .addScaledVector(x,dx*raggio).addScaledVector(y,dy*raggio);
+          // La bocca resta contro la superficie anche con un tiro radente.
+          const peso=k+(1-k)*smooth(.32,.93,u);
+          v.lerp(cupola,peso);
         }
+        a.setXYZ(i*(M+1)+j,v.x,v.y,v.z);
       }
     }
-    pos.needsUpdate=true;
-    g.computeVertexNormals();
+    a.needsUpdate=true;
+    return apice;
   };
-  return m;
+  return mesh;
 }
-
 function preparaFarCaress(bones){
   const T=THREE;
   const spalla=bones.get('arm right shoulder 2'),gomito=bones.get('arm right elbow');
@@ -183,38 +238,26 @@ function preparaFarCaress(bones){
   anello(.275,.059,.059,.006,nero);
   punta.position.z=.28;
   ugello.add(punta);
-  const fili=filiCaress(),staccate=[];
-  let rete=membranaCaress();
-  const gruppo=new T.Group();
-  gruppo.add(ugello,fili,rete);
-  gruppo.visible=false;
-  function stacca(e,durata){
-    staccate.push({mesh:rete,e,durata});
+
+  const gruppo=new T.Group(),staccate=[];
+  let rete=membranaCaress(),attiva;
+  const filo=new T.Mesh(new T.CylinderGeometry(.026,.02,1,8),nero);
+  gruppo.add(ugello,filo,rete);
+  function stacca(r){
+    rete.stendi(r,r.pos,1);
+    rete.visible=true;
+    staccate.push({mesh:rete,r});
     rete=membranaCaress();
+    rete.visible=false;
     gruppo.add(rete);
   }
-  function libera(m){
-    m.removeFromParent();
-    m.geometry.dispose();
-    m.material.dispose();
-  }
   function aggiorna(p,dt){
-    if(!p.rete && !staccate.length){gruppo.visible=false;return;}
+    aggiornaStaccate(staccate,dt);
+    gruppo.visible=!!p.rete || staccate.length>0;
+    if(!gruppo.visible)return;
     if(!gruppo.parent)G.scene.add(gruppo);
-    gruppo.visible=true;
-    for(let i=staccate.length-1;i>=0;i--){
-      const s=staccate[i];
-      s.durata-=dt;
-      if(s.e.dead || s.durata<=0){
-        libera(s.mesh);
-        staccate.splice(i,1);
-      }else{
-        s.mesh.position.copy(s.e.center());
-        s.mesh.material.uniforms.opacita.value=smooth(0,.35,s.durata);
-      }
-    }
-    ugello.visible=fili.visible=rete.visible=false;
-    const r=p.rete;
+    ugello.visible=filo.visible=rete.visible=false;
+    const r=attiva=p.rete;
     if(!r)return;
     const target=r.bersaglio?r.bersaglio.center():r.punto;
     const wp=b=>b.getWorldPosition(V());
@@ -232,20 +275,38 @@ function preparaFarCaress(bones){
     passoFarCaress(p,dt,origine);
     if(!p.rete){ugello.visible=false;return;}
     if(!r.pos)return;
-    const e=r.bersaglio, chiusa=r.fase==='stretta';
-    const estensione=r.fase==='volo'?.08+.47*smooth(0,.14,r.t):
-      (e.radius*(chiusa?1.63-.55*smooth(0,.24,r.t):1.63)+.04);
-    const raggio=r.fase==='aperta'?.55+(estensione-.55)*smooth(0,.21,r.t):estensione;
-    rete.visible=fili.visible=true;
-    rete.position.copy(r.pos);
-    rete.scale.set(raggio,raggio*1.04,raggio);
-    if(!chiusa)rete.rotation.y+=dt*(r.fase==='volo'?5:.27);
-    fili.stendi(origine,r.pos,raggio,G.time);
+
+    rete.visible=true;
+    const chiusura=r.fase==='stretta'?smooth(0,.25,r.t):0;
+    const apice=rete.stendi(r,origine,chiusura);
+    if(chiusura>0){
+      const delta=apice.sub(origine).multiplyScalar(chiusura);
+      filo.visible=true;
+      filo.position.copy(origine).addScaledVector(delta,.5);
+      filo.scale.y=delta.length();
+      filo.quaternion.setFromUnitVectors(UP,delta.normalize());
+    }
   }
   function dispose(){
+    if(attiva)liberaCaress(attiva);
+    for(const s of staccate)liberaCaress(s.r);
     gruppo.removeFromParent();
     gruppo.traverse(m=>{if(m.isMesh)m.geometry.dispose()});
-    for(const m of new Set([acciaio,nero,bordo,fili.material,rete.material,...staccate.map(s=>s.mesh.material)]))m.dispose();
+    for(const m of [acciaio,nero,bordo,rete.material,...staccate.map(s=>s.mesh.material)])m.dispose();
   }
   return {aggiorna,stacca,dispose};
+}
+
+function aggiornaStaccate(staccate,dt){
+  for(let i=staccate.length-1;i>=0;i--){
+    const {mesh,r}=staccate[i];
+    r.durata-=dt;
+    if(r.bersaglio?.dead || r.durata<=0){
+      liberaCaress(r);
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+      staccate.splice(i,1);
+    }else mesh.material.uniforms.opacita.value=smooth(0,.3,r.durata);
+  }
 }
