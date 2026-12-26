@@ -1,3 +1,4 @@
+const aperturaFarCaress=1.5;
 function comandoFarCaress(p,i){
   if(!i.pE || p.hp<=0)return;
   if(p.rete){p.rete.chiudi=true;return;}
@@ -91,7 +92,7 @@ function passoFarCaress(p,dt,mano){
       const v=e.center().sub(prima), lungo=v.dot(d);
       if(lungo<-.1 || lungo>vicino || (muro && lungo>muro.dist))continue;
       v.addScaledVector(d,-clamp(lungo,0,passo));
-      if(v.length()<=e.radius+.85*smooth(0,.16,r.t)){preso=e;vicino=lungo;}
+      if(v.length()<=e.radius+.85*aperturaFarCaress*smooth(0,.16,r.t)){preso=e;vicino=lungo;}
     }
     if(preso && ancoraCaress(r,preso))return;
     if(muro || dist<=passo || r.t>1.3){
@@ -185,7 +186,7 @@ function membranaCaress(){
     const n=r.normale, x=V().crossVectors(Math.abs(n.y)>.96?V(0,0,1):UP,n).normalize();
     const y=V().crossVectors(n,x),v=V();
     const volo=r.fase==='volo',inizio=volo?.12+.88*smooth(0,.16,r.t):1;
-    const largo=r.raggio*(2.12-.73*k)*inizio;
+    const largo=r.raggio*(2.12*aperturaFarCaress*(1-k)+1.39*k)*inizio;
     const h=r.altezza*(1.17-.43*k)+.1;
     const apice=r.pos.clone().addScaledVector(n,h);
     const bordo=r.pos.clone().addScaledVector(n,.035),cupola=V();
