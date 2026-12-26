@@ -54,7 +54,7 @@ function guscioSfera(){
   shell.renderOrder=3;
   const luce=new THREE.PointLight(0xffc329,1,1,1.5);
   shell.add(luce);
-  return {shell,luce};
+  return {shell,luce,aura:auraDorata(shell,true)};
 }
 
 // Ordina una sola volta le celle raggiungibili, anche nelle mappe Esplora.
@@ -99,6 +99,7 @@ function eliminaGuscio(s){
   s.shell.removeFromParent();
   s.shell.geometry.dispose();
   s.shell.material.dispose();
+  s.aura.dispose();
   s.luce.dispose();
 }
 

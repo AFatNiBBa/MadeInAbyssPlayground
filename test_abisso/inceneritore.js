@@ -1,3 +1,68 @@
+// Il guscio esterno usa la stessa geometria e gli stessi parametri dell'attacco.
+// La distanza dal profilo è misurata perpendicolarmente al raggio visivo.
+function auraDorata(mesh,sfera){
+  const m=new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,toneMapped:false,
+    uniforms:mesh.material.uniforms,
+    defines:sfera?{SFERA:1}:{},
+    vertexShader:`
+      varying vec3 vista,origine,asse;
+      uniform float r0,r1,len,kl;
+      void main(){
+        origine=modelViewMatrix[3].xyz;
+        asse=modelViewMatrix[1].xyz;
+        #ifdef SFERA
+          vec3 p=position*1.105;
+        #else
+          float y=(position.y+.5)*len;
+          float r=mix(r0,r1,min(1.,y/max(.001,min(len,kl))));
+          vec3 p=vec3(position.x*r*1.18,y,position.z*r*1.18);
+        #endif
+        vista=(modelViewMatrix*vec4(p,1.)).xyz;
+        gl_Position=projectionMatrix*vec4(vista,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 vista,origine,asse;
+      uniform float r0,r1,len,kl,t,tempo,bianco;
+      void main(){
+        vec3 ray=normalize(vista);
+        vec3 a=cross(ray,origine);
+        #ifdef SFERA
+          float d=length(a)/max(.001,length(asse))-1.;
+          float orologio=tempo;
+          float forza=1.-.84*bianco;
+        #else
+          vec3 b=cross(ray,asse);
+          float L=max(.001,min(len,kl));
+          // Interpola fra i due raggi normalizzati per la larghezza del cono.
+          vec3 inizio=a/max(.001,r0);
+          vec3 fine=(a+b*L)/max(.001,r1);
+          vec3 delta=fine-inizio;
+          float k=clamp(-dot(inizio,delta)/max(.000001,dot(delta,delta)),0.,1.);
+          float dist=length(inizio+k*delta);
+          if(len>L){
+            float y=clamp(-dot(a,b)/max(.000001,dot(b,b)),L,len);
+            dist=min(dist,length(a+b*y)/max(.001,r1));
+          }
+          float d=(dist-1.)*.56;
+          float orologio=t;
+          float forza=smoothstep(.01,.22,r1);
+        #endif
+        float fascia=1.-smoothstep(.004,.028,abs(d));
+        float bagliore=1.-smoothstep(.0,.10,abs(d));
+        float guizzo=.93+.07*sin(orologio*8.+ray.y*35.+ray.x*19.);
+        vec3 oro=mix(vec3(1.,.43,.045),vec3(1.,.95,.36),fascia);
+        float alfa=(.62*fascia+.43*bagliore*bagliore)*forza*guizzo;
+        gl_FragColor=vec4(oro,min(alfa,.97));
+      }`
+  });
+  const alone=new THREE.Mesh(mesh.geometry,m);
+  alone.frustumCulled=false;
+  alone.renderOrder=mesh.renderOrder+1;
+  mesh.add(alone);
+  return m;
+}
+
 function installaInceneritore() {
   function rivesti(mesh,nucleo){
     const m=mesh.material;
@@ -7,7 +72,10 @@ function installaInceneritore() {
     m.uniforms.c.value.setHex(nucleo?0xffba24:0x419eff);
     m.fragmentShader=m.fragmentShader.replace('vec3(1.,.85,.75)',
       nucleo?'vec3(1.,.94,.53)':'vec3(.62,.91,1.)');
-    if(!nucleo)m.fragmentShader=m.fragmentShader.replace('(.66+.34*k)','(.39+.33*k)');
+    if(!nucleo){
+      m.fragmentShader=m.fragmentShader.replace('(.66+.34*k)','(.39+.33*k)');
+      mesh.auraReg=auraDorata(mesh,false);
+    }
     m.userData.colorato=true;
     m.needsUpdate=true;
   }

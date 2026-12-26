@@ -324,6 +324,7 @@ async function avviaAbisso() {
   const dispose = Player.prototype.dispose;
   Player.prototype.dispose = function(){
     if(this.faro?.sfera)eliminaGuscio(this.faro.sfera);
+    this.beamA?.auraReg?.dispose();
     this.rig.liberaOmbra?.();
     return dispose.call(this);
   };

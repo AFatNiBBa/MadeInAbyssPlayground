@@ -25,6 +25,8 @@ for(const hz of [30,60,120])for(const held of [true,false]){
  G.enemies=[6,34].map(x=>({radius:1,center:()=>V(x),die(){this.dead=true}}));
  G.shots=[{pos:V(4),mesh:{removeFromParent:noop}}];
  p.faroVia();
+ assert.equal(F.sfera.aura.uniforms,F.sfera.shell.material.uniforms);
+ assert.equal(F.sfera.aura.defines.SFERA,1);
  const step=()=>{
    p.pos.y=-2;p.sal=2;p.ground=false;
    p.faroFascio(1/hz,F);
@@ -38,7 +40,7 @@ for(const hz of [30,60,120])for(const held of [true,false]){
  if(held){assert.equal(F.sfera.tempo,2.25);p.tieniFascio=false;for(let i=0;i<2*hz && p.faro;i++)step()}
  assert(!p.faro && !World.blocks[1].on && !World.blocks[2].on && World.blocks[3].on && !G.enemies[1].dead);
 }
-assert.equal(disposed,24);
+assert.equal(disposed,30);
 World.aperto=true;
 for(const y of [0,1,2,20])Esplora.T[Esplora.id(50,y,50)]=1;
 assert.deepEqual(blocchiSfera(V(1,5,1)),[[0,Esplora.id(50,2,50)]]);
