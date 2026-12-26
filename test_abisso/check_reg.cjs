@@ -165,20 +165,32 @@ console.log('OK: origine del fascio e rinculo con giunti simulati');
   console.log('OK: R, balzo, slancio, aggancio, due spirali e disattivazione');
 }
 {
+  const Snd={play(){}},clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
+  Input.k={};Input.tasti={estendi:'KeyX',ritrai:'KeyZ'};
   const Enemy=class{},smooth=(a,b,t)=>t;
-  const {installaLegatura,avvolgiReg,presaReg}=eval('"use strict";'+fs.readFileSync('test_abisso/allenamento.js','utf8')+'\n;({installaLegatura,avvolgiReg,presaReg})');
+  const {installaLegatura,avvolgiReg,presaReg,inputCavo,tensioneReg}=eval('"use strict";'+fs.readFileSync('test_abisso/cavo.js','utf8')+fs.readFileSync('test_abisso/allenamento.js','utf8')+'\n;({installaLegatura,avvolgiReg,presaReg,inputCavo,tensioneReg})');
   const pp={land(h){this.attivazioni++;if(h.kind==='pull'){this.held={e:h.e};h.st='back'}},drawHook(){},arrive(){this.mode='ride'}};
   installaLegatura(pp);
-  for(const kind of ['pull','zip']){
-    const reg=Object.assign(Object.create(pp),{tiro:'R',attivazioni:0});
-    const c=V(0,1,6), h=reg.hook={kind,e:{center:()=>c.clone(),radius:.9}};
+  for(const kind of ['pull','zip','attach']){
+    const reg=Object.assign(Object.create(pp),{tiro:'R',attivazioni:0,hw:.55,ground:true,mode:'norm',deal(){},center:()=>V(0,1,0),hookPoint:h=>h.e.center()});
+    const c=V(0,1,6), h=reg.hook={kind,e:{center:()=>c.clone(),radius:.9,vel:V(),stagger(){}}};
     reg.land(h);
     for(let i=0;i<15;i++)reg.drawHook(1/60);
     assert.equal(reg.attivazioni,0);
     for(let i=0;i<15;i++)reg.drawHook(1/60);
-    assert.equal(reg.attivazioni,1);
-    if(kind==='zip')reg.arrive(h);
-    reg.hook=null;
+    if(kind==='zip'){assert.equal(reg.attivazioni,1);reg.arrive(h);reg.hook=null;}
+    else{
+      assert.equal(h.len,kind==='pull'?h.min:6);
+      assert(!inputCavo(reg,{pQ:true},.016).pQ);
+      assert.equal(h.len,h.min);
+      tensioneReg(reg,.016);
+      assert(h.e.vel.z<0 && !h.e.held);
+      Input.k.KeyX=true;inputCavo(reg,{},.1);assert(h.len>h.min);
+      Input.k.KeyX=false;Input.k.KeyZ=true;inputCavo(reg,{},.2);assert.equal(h.len,h.min);
+      Input.k.KeyZ=false;
+      assert(inputCavo(reg,{pJump:true},.016).pJump && h.legato);
+      assert(!inputCavo(reg,{pC:true},.016).pC && reg.mode==='zip' && reg.hook===h);
+    }
     assert.equal(presaReg(reg,'R'),h);
     assert(!presaReg(reg,'L'));
     for(const z of [6,12,20]){
@@ -187,5 +199,5 @@ console.log('OK: origine del fascio e rinculo con giunti simulati');
       assert(path[96].clone().addScaledVector(dir,.62).sub(path[32]).length()<1e-6);
     }
   }
-  console.log('OK: avvolgimento Q/C e chiusura sul cavo con bersaglio mobile');
+  console.log('OK: presa E/Q/C, trascinamento, Z/X, salto, riuso aggancio e chiusura');
 }

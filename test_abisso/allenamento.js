@@ -2,7 +2,8 @@
 function installaLegatura(pp){
   const land=pp.land;
   pp.land=function(h){
-    if(!h.e || !['zip','pull'].includes(h.kind))return land.call(this,h);
+    if(!h.e && h.kind==='attach' && h.type!=='none' && h.type!=='ground')return legaReg(this,h,false);
+    if(!h.e || !['zip','pull','attach'].includes(h.kind))return land.call(this,h);
     h.st='stuck';
     h.giro=0;
     h.braccio=this.tiro;
@@ -13,8 +14,11 @@ function installaLegatura(pp){
     if(h?.giro!=null && h.giro<1 && h.st==='stuck' && !h.e.dead){
       h.giro=Math.min(1,h.giro+dt/.36);
       if(h.giro===1){
-        land.call(this,h);
-        if(this.held?.e===h.e)this.held.legatura=h;
+        if(h.kind==='zip')land.call(this,h);
+        else{
+          if(h.kind==='pull')this.deal(h.e,8,{at:h.pos});
+          legaReg(this,h,h.kind==='pull');
+        }
       }
     }
     if(this.mode!=='ride')this.legaturaSella=null;
@@ -28,8 +32,8 @@ function installaLegatura(pp){
 }
 
 function presaReg(p,s){
-  for(const h of [p.held?.legatura,p.legaturaSella,p.hook]){
-    if(h?.braccio===s && !h.e.dead && (h.st==='stuck' || h===p.held?.legatura || h===p.legaturaSella))return h;
+  for(const h of [p.legaturaSella,p.hook]){
+    if(h?.braccio===s && h.e && !h.e.dead && (h.st==='stuck' || h===p.legaturaSella))return h;
   }
 }
 
@@ -48,8 +52,11 @@ function avvolgiReg(h,start,reach,n,dir){
   const chiusura=punto(giro+2*Math.PI-angolo);
   dir.subVectors(chiusura,fine).normalize();
   const path=[], m=Math.floor(n/3);
+  const lasco=h.legato?Math.min(1.4,Math.max(0,h.len-start.clone().sub(c).length())*.32):0;
   for(let i=0;i<=n;i++){
-    path.push(i<m?start.clone().lerp(ingresso,i/m):punto(giro*(i-m)/(n-m)));
+    const v=i<m?start.clone().lerp(ingresso,i/m):punto(giro*(i-m)/(n-m));
+    if(i<m)v.y-=lasco*Math.sin(Math.PI*i/m);
+    path.push(v);
   }
   return path;
 }

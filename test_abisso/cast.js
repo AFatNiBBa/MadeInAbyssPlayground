@@ -148,6 +148,7 @@ function configuraOrbita() {
 }
 
 async function avviaAbisso() {
+  AZIONI.push(['ritrai','Reg · Accorcia cavo','KeyZ'],['estendi','Reg · Allunga cavo','KeyX']);
   configuraOrbita();
   configuraZoom();
   configuraProvaLibera();
@@ -357,7 +358,7 @@ async function avviaAbisso() {
   };
   const update = pp.update;
   pp.update = function(dt,input) {
-    if(this.id==='brina')input=comandiReg(this,input,dt);
+    if(this.id==='brina')input=inputCavo(this,comandiReg(this,input,dt),dt);
     if(this.id==='sciro')input=partenzaFaputa(this,input);
     return update.call(this,dt,input);
   };
@@ -377,6 +378,7 @@ async function avviaAbisso() {
     const firing = this.faro;
     this.tieniFascio = !!input.f && $('senzaRicarica').checked;
     reg.call(this,dt,input,dir);
+    tensioneReg(this,dt);
     if(this.sovraccarico) aggiornaScarica(this,dt);
     if (!firing && this.faro) { this.en=0; this.cd.f=18*this.m.cd; }
   };
