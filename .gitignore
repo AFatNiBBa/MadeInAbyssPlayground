@@ -4,3 +4,6 @@ node_modules/
 *.blend1
 .claude/settings.local.json
 __pycache__/
+# copie di sicurezza delle sessioni di prova
+prove/*.zip
+prove/scheggia_prima/

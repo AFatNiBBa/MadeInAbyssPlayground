@@ -110,22 +110,29 @@ for n, s in (('L', 1), ('R', -1)):
     for dx in (-.055, 0, .055): blade(bm, (s*(.276+dx), .045, .2-abs(dx)*.35), (s*(.278+dx*1.2), .008, .285-abs(dx)*.4), .016, .015, (1, 0, 0), .35, .9)
     K.add('unghie'+n, bm, 'k'+n, mat=2, sharp=70)
 # --- da bambina (misure della tavola) a sedicenne: gambe e busto più lunghi, testa più piccola, arti più lunghi e sottili
-Y = lambda y: np.interp(y, [-1, .1, .42, .74, 1.2, 1.58, 1.7315, 3], [-1, .115, .76, 1.31, 1.70, 2.09, 2.215, 3.204]); RK = lambda y: np.interp(y, [1.5, 1.7], [1, .79]); J0 = {n: Vector(j[1:4]) for n, j in J.items()}
-def corpo(P): k = RK(P[:, 1]); return np.stack([P[:, 0]*k*(1 - .11*sm(1.2, 1.42, P[:, 1])*sm(1.72, 1.6, P[:, 1])), Y(P[:, 1]), -.02 + (P[:, 2]+.02)*k], 1)
+Y = lambda y: np.interp(y, [-1, .1, .42, .74, 1.2, 1.50, 1.7315, 3], [-1, .115, .785, 1.455, 1.795, 2.047, 2.222, 3.224]); RK = lambda y: np.interp(y, [1.5, 1.7], [1, .79]); J0 = {n: Vector(j[1:4]) for n, j in J.items()}
+def corpo(P): k = RK(P[:, 1]); return np.stack([P[:, 0]*k*(np.interp(P[:, 1], [.6,.92,1.18,1.4,1.5,1.7], [.86,.81,.72,.84,.97,1])), Y(P[:, 1]), -.02 + (P[:, 2]+.02)*k*np.interp(P[:,1],[.6,1.18,1.5,1.7],[.78,.65,.82,1])], 1)
 def braccio(P, o, n, kl, kp): d = np.array([DX if o[-1] == 'L' else -DX, DY, 0]); q = P - np.array(J0[o]); u = q @ d; return np.array(n) + d*(u*kl)[:, None] + (q - u[:, None]*d)*kp
 J1 = {}
 for n in J:
     b = n[:-1]; pa = J[n][0]
-    if b in 'emf' and len(n) == 2: J1[n] = braccio(np.array([J0[n]]), pa, J1[pa], 1.5 if b == 'e' else 1.25, 1)[0]
+    if b in 'emf' and len(n) == 2: J1[n] = braccio(np.array([J0[n]]), pa, J1[pa], 1.62 if b == 'e' else 1.34, 1)[0]
     else: J1[n] = corpo(np.array([J0[n]]))[0]
 def piega(nome, osso, P):
     b = osso[:-1]
-    if len(osso) == 2 and b in 'abm': return braccio(P, osso, J1[osso], 1.5 if b == 'a' else 1.25, .76)
-    if len(osso) == 2 and b in 'ef': return braccio(P, osso, J1[osso], 1.18, .82)
-    if len(osso) == 2 and b in 'lk': s = 1 if osso[1] == 'L' else -1; c = s*np.interp(P[:, 1], [.06, .42, .74], [.262, .218, .15]); return np.stack([c*.92 + (P[:, 0]-c)*.84, Y(P[:, 1]), -.02 + (P[:, 2]+.02)*.88], 1)
+    if len(osso) == 2 and b in 'abm': return braccio(P, osso, J1[osso], 1.62 if b == 'a' else 1.34, .76)
+    if len(osso) == 2 and b in 'ef': return braccio(P, osso, J1[osso], 1.26, .79)
+    if len(osso) == 2 and b in 'lk': s = 1 if osso[1] == 'L' else -1; c = s*np.interp(P[:, 1], [.06, .42, .74], [.262, .218, .15]); return np.stack([c*.88 + (P[:, 0]-c)*.84, Y(P[:, 1]), -.02 + (P[:, 2]+.02)*.88], 1)
+    if nome == 'criniera':
+        # Volume indipendente dalla cintura, ciocche raccolte dietro le spalle
+        q = corpo(P)
+        q[:,0] = P[:,0]*np.interp(P[:,1],[.6,1.5,1.7],[.69,.74,.79])
+        q[:,2] = -.02+(P[:,2]+.02)*.79
+        return q
     q = corpo(P)
-    if nome == 'tunica': q[:, 1] -= .16*sm(1.0, .62, P[:, 1])  # l'orlo resta vicino al ginocchio
+    if nome == 'tunica': q[:, 1] -= .21*sm(1.0, .62, P[:, 1])  # l'orlo resta vicino al ginocchio
     return q
-for n in ('kL', 'kR', 'lL', 'lR'): J1[n][0] *= .92
+for n in ('kL', 'kR', 'lL', 'lR'): J1[n][0] *= .88
 for n, j in J.items(): j[1:4] = [float(v) for v in J1[n]]
 K.piega = piega; K.save()
+
