@@ -283,15 +283,24 @@ function preparaFarCaress(bones){
   let rete=membranaCaress(),attiva;
   const filo=new T.Mesh(new T.CylinderGeometry(.018,.011,1,8),nero);
   gruppo.add(filo,rete);
-  // Stesso giunto usato dai vertici del bracciale nel GLB.
-  const bracciale=bones.get('twist elbow right 2');
-  bracciale.add(ugello);
-  ugello.position.set(0,.085,-.196);
+  // La manica segue l'avambraccio. Il polso rimane libero di piegarsi.
+  gomito.add(ugello);
   ugello.rotation.x=-Math.PI/2;
+  ugello.scale.setScalar(1.65);
   ugello.visible=false;
-  const supporto=new T.Mesh(new T.BoxGeometry(.098,.067,.112),acciaio);
-  supporto.position.set(0,-.053,.019);
-  ugello.add(supporto);
+  const riposo=polso.quaternion.clone();
+  const dita=[.38,.29,.085,-.12,-.36].map((angolo,i)=>{
+    const osso=bones.get('arm right finger '+(i+1)+'a');
+    return {osso,angolo,base:osso.quaternion.clone()};
+  });
+  function posaMano(k){
+    polso.quaternion.copy(riposo);
+    polso.rotateX(1.24*k);
+    for(const {osso,angolo,base} of dita){
+      osso.quaternion.copy(base);
+      osso.rotateZ(angolo*k);
+    }
+  }
   function stacca(r){
     rete.stendi(r,r.pos,1);
     rete.visible=true;
@@ -301,6 +310,8 @@ function preparaFarCaress(bones){
     gruppo.add(rete);
   }
   function aggiorna(p,dt){
+    if(ugello.visible)posaMano(0);
+    ugello.visible=false;
     aggiornaStaccate(staccate,dt);
     gruppo.visible=!!p.rete || staccate.length>0;
     if(!gruppo.visible)return;
@@ -316,11 +327,12 @@ function preparaFarCaress(bones){
       direzione.clone().addScaledVector(UP,-.29).normalize(),k);
     IK.ruota(gomito,wp(polso).sub(wp(gomito)).normalize(),
       target.clone().sub(wp(gomito)).normalize(),k);
-    ugello.scale.set(1.85,1.85,1.85*Math.max(.001,k));
+    posaMano(k);
+    ugello.position.set(0,polso.position.y-.12-.31*(1-k),-.105);
     ugello.visible=true;
     const origine=wp(punta);
     passoFarCaress(p,dt,origine);
-    if(!p.rete){ugello.visible=false;return;}
+    if(!p.rete){ugello.visible=false;posaMano(0);return;}
     if(!r.pos)return;
 
     rete.visible=true;
