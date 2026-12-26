@@ -263,10 +263,11 @@ function preparaFarCaress(bones){
     for(let j=0;j<p.count;j++)p.setZ(j,p.getZ(j)+.018*(1-Math.abs(p.getX(j))/.07));
     geo.computeVertexNormals();
     const lamella=new T.Mesh(geo,[acciaio,nero]);
+    lamella.scale.x=.059/.07;
     lamella.position.z=z;
     ugello.add(lamella);
     for(const lato of [-1,1]){
-      dettaglio(lato*.019,.037,z+.012,.039,.0025,.003,bordo,lato*.25);
+      dettaglio(lato*.016,.037,z+.012,.033,.0025,.003,bordo,lato*.295);
     }
     sezione(.047,.021,z+.019,.012,nero);
   }
@@ -274,13 +275,13 @@ function preparaFarCaress(bones){
     dettaglio(lato*.031,.023,.167,.004,.003,.085,bordo);
     const perno=new T.Mesh(new T.CylinderGeometry(.012,.012,.008,8),bordo);
     perno.rotation.z=Math.PI/2;
-    perno.position.set(lato*.066,0,.104);
+    perno.position.set(lato*.054,0,.104);
     ugello.add(perno);
-    dettaglio(lato*.071,0,.104,.003,.003,.014,nero);
+    dettaglio(lato*.058,0,.104,.003,.003,.014,nero);
   }
-  sezione(.073,.038,-.049,.008,bordo);
-  sezione(.072,.037,.106,.011,acciaio);
-  sezione(.07,.035,.117,.004,bordo);
+  sezione(.059,.038,-.049,.008,bordo);
+  sezione(.059,.037,.106,.011,acciaio);
+  sezione(.059,.035,.117,.004,bordo);
   sezione(.059,.023,.121,.092,acciaio);
   sezione(.062,.025,.203,.005,bordo);
   sezione(.059,.023,.214,.005,nero);
