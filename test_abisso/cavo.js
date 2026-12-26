@@ -12,10 +12,22 @@ function legaReg(p,h,corto){
 // A terra la locomozione rimane quella normale. In volo il vincolo
 // elimina la componente radiale della velocità e conserva la tangente.
 function inputCavo(p,input,dt){
-  if(p.held?.mesh)return {...input,pHeavy:false,pC:false,pE:false,light:false,pF:false};
+  if(p.held?.mesh){
+    if(p.held.lancioAuto)p.held.lancioAuto-=dt;
+    return {...input,pV:input.pV || p.held.lancioAuto<=0,pHeavy:false,pC:false,pE:false,light:false,pF:false};
+  }
   const h=p.hook;
+  if(input.pV && !p.held && !p.faro && !h){
+    return {...input,pV:false,pQ:true,lancioAuto:true};
+  }
   if(!h || h.st==='back')return input;
   const i={...input};
+  if(i.pV && h.e && !h.e.dead && (h.legato || h.giro!=null || h.st==='out') && p.mode!=='zip'){
+    i.pV=false;
+    h.lancioAuto=true;
+    if(!h.legato)h.kind='pull';
+    else i.pQ=true;
+  }
   const delta=(Number(!!Input.k[Input.tasti.estendi])-Number(!!Input.k[Input.tasti.ritrai]))*dt*14;
   if(h.st==='pend'){
     if(delta)h.len=clamp((h.len??p.hand(p.tiro).sub(h.pos).length())+delta,1,46);
@@ -36,6 +48,7 @@ function inputCavo(p,input,dt){
     return i;
   }
   if(i.pC){
+    h.lancioAuto=false;
     i.pC=false;
     h.legato=false;
     h.kind='zip';
@@ -50,14 +63,15 @@ function inputCavo(p,input,dt){
     h.len=h.min;
     Snd.play('reel');
   }
-  if(i.pV && h.e && h.len<=h.min+.1){
-    i.pV=false;
+  if(h.lancioAuto && h.e && p.center().sub(h.e.center()).length()<=h.min+.45){
     p.release();
     p.held={e:h.e};
-    p.throwHeld();
+    p.lanciando=h.e;
+    try {p.throwHeld();}
+    finally {p.lanciando=null;}
     return i;
   }
-  if(delta)h.len=clamp(h.len+delta,h.min,46);
+  if(delta && !h.lancioAuto)h.len=clamp(h.len+delta,h.min,46);
   if(p.mode==='norm' && !p.ground){
     p.lunge=Math.max(p.lunge,dt+.03);
     const yaw=Cam.yaw-Math.atan2(i.mx,i.my);
@@ -167,4 +181,77 @@ function sorreggiReg(p,parte,cavo,appoggi,scale){
   f.updateMatrixWorld(true);
   cavo.set(start,end,.035);
   cavo.draw(start,end,.054*scale,null,!!p.sovraccarico);
+}
+
+function posaInGroppa(p){
+  const j=p.rig.j;
+  j.hips.rotation.set(0,0,0);
+  j.torso.rotation.set(.36,0,0);
+  j.head.rotation.set(-.27,0,0);
+  for(const s of ['L','R']){
+    const lato=s==='L'?1:-1;
+    const presa=p.legaturaSella?.braccio===s;
+    j['a'+s].rotation.set(presa?-.48:-.15,0,lato*(presa?.16:.32));
+    j['e'+s].rotation.set(presa?-.24:-.93,0,0);
+    j['l'+s].rotation.set(-.64,0,lato*.34);
+    j['k'+s].rotation.set(1.13,0,0);
+  }
+  p.rig.root.updateMatrixWorld(true);
+}
+
+// Mantieni separati i due corpi anche quando il bersaglio si muove
+// dopo Reg. Se è contro un muro, arretra Reg della distanza residua.
+function separaPresa(p,e,dt){
+  if(e.pos.y>=p.pos.y+p.h || p.pos.y>=e.pos.y+e.h || dt<=0)return;
+  const d=e.pos.clone().sub(p.pos).setY(0);
+  const distanza=d.length(), min=p.hook.min;
+  if(distanza>=min)return;
+  if(distanza<.001)d.copy(p.fwd());
+  else d.multiplyScalar(1/distanza);
+  function sposta(corpo,metri){
+    const prova={pos:corpo.pos.clone(),hw:corpo.hw,h:corpo.h,fly:true,vel:d.clone().multiplyScalar(metri/dt)};
+    World.move(prova,dt);
+    const delta=prova.pos.sub(corpo.pos);
+    corpo.pos.add(delta);
+    corpo.rig.root.position.add(delta);
+    if(corpo===p)p.vp?.add(delta);
+    return delta.dot(d);
+  }
+  const manca=min-distanza;
+  const residuo=manca-sposta(e,manca);
+  if(residuo>.001)sposta(p,-residuo);
+  const verso=e.vel.dot(d);
+  if(verso<0)e.vel.addScaledVector(d,-verso);
+}
+
+function installaContattoReg(pp){
+  // Il motore chiama release subito dopo aver accettato la schivata.
+  const ready=pp.ready, release=pp.release;
+  pp.ready=function(k,...args){
+    const ok=ready.call(this,k,...args);
+    if(k==='dash')this.dashLegato=ok && this.id==='brina' && this.hook?.legato && this.hook.st==='stuck';
+    return ok;
+  };
+  pp.release=function(){
+    if(this.dashLegato){this.dashLegato=false;return;}
+    return release.call(this);
+  };
+  const aim=pp.aim;
+  pp.aim=function(...args){
+    if(!this.lanciando)return aim.apply(this,args);
+    // throwHeld libera la presa prima di mirare: escludi il proiettile stesso.
+    const prima=this.held;
+    this.held={e:this.lanciando};
+    try{return aim.apply(this,args);}
+    finally{this.held=prima;}
+  };
+  const update=Enemy.prototype.update;
+  Enemy.prototype.update=function(dt){
+    update.call(this,dt);
+    const p=G.player,h=p?.hook;
+    if(this.dead || !h?.legato || h.st!=='stuck' || h.e!==this)return;
+    separaPresa(p,this,dt);
+    h.pos.copy(this.center());
+    p.rig.lancio?.(p);
+  };
 }

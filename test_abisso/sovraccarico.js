@@ -186,12 +186,13 @@ function aspettoReg(model,bones,base,pivot,rig){
   });
   return p=>{
     const on=!!p.sovraccarico && p.hp>0;
+    const appoggio=on || (p.mode==='ride' && p.hp>0);
     if(on!==attivo){
       for(const {o,normale,m} of materiali)o.material=on?m:normale;
-      if(!on)for(const {b,q} of piedi)b.quaternion.copy(q);
       attivo=on;
     }
-    if(on){
+    if(!appoggio)for(const {b,q} of piedi)b.quaternion.copy(q);
+    if(appoggio){
       pivot.position.y=base.y;
       pivot.quaternion.identity();
       // Appoggio calcolato lungo la verticale locale anche alla parete.
@@ -201,7 +202,7 @@ function aspettoReg(model,bones,base,pivot,rig){
         b.quaternion.copy(inv).multiply(rig.root.quaternion).multiply(orientamento);
         quota=Math.min(quota,rig.root.worldToLocal(b.getWorldPosition(V())).y-altezza);
       }
-      pivot.position.y-=quota*(1-p.disteso);
+      pivot.position.y-=quota*(on?p.disteso?0:1:1);
     }
   };
 }

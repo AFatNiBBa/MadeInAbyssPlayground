@@ -2,6 +2,11 @@
 function installaLegatura(pp){
   const land=pp.land;
   pp.land=function(h){
+    if(h.lancioAuto && !h.e){
+      land.call(this,h);
+      if(this.held?.mesh)this.held.lancioAuto=.18;
+      return;
+    }
     if(!h.e && h.kind==='attach' && h.type!=='none' && h.type!=='ground')return legaReg(this,h,false);
     if(!h.e || !['zip','pull','attach'].includes(h.kind))return land.call(this,h);
     h.st='stuck';

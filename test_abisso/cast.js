@@ -159,7 +159,7 @@ async function avviaAbisso() {
   const cast = {
     brina: ['Reg', 'Cyborg · braccia estensibili', 1.94,
       'In sovraccarico avanzi a balzi. Tieni premuto l’attacco leggero per allargare i cavi. Salta verso una parete per aggrapparti.',
-      'Tieni {heavy} per lasciare il braccio disteso. {ritrai} accorcia il cavo, {estendi} lo allunga. {e} lega o sgancia, {q} tira, {c} ti lancia verso la presa.',
+      'Tieni {heavy} per lasciare il braccio disteso. {ritrai} accorcia il cavo, {estendi} lo allunga. {e} lega o sgancia, {q} tira, {c} ti porta alla presa, {v} afferra e lancia.',
       ['Pugni meccanici','Pugno telescopico','Presa e oscillazione','Richiamo del braccio','Afferra / lascia','Lancio','Sovraccarico (attiva / disattiva)','Inceneritore']],
     ottone: ['Bondrewd', 'Fischietto bianco · reliquie', 2.45,
       'Combina il colpo di coda con le armi degli avambracci. Sparagmos concentra il danno in un raggio continuo.',
@@ -317,6 +317,7 @@ async function avviaAbisso() {
   anchorMesh = () => {};
   Chain = CavoReg;
   installaLegatura(Player.prototype);
+  installaContattoReg(Player.prototype);
   const dispose = Player.prototype.dispose;
   Player.prototype.dispose = function(){
     this.rig.liberaOmbra?.();
@@ -371,13 +372,15 @@ async function avviaAbisso() {
     if(crouch)this.gallop=true;
     try { animate.apply(this,args); }
     finally { if(crouch)this.gallop=running; }
-    if(this.sovraccarico && this.hp>0) posaScarica(this);
+    if(this.id==='brina' && this.mode==='ride' && this.hp>0)posaInGroppa(this);
+    else if(this.sovraccarico && this.hp>0) posaScarica(this);
     this.rig.retarget?.(this,args[0]);
   };
   pp.brina = function(dt,input,dir) {
     const firing = this.faro;
     this.tieniFascio = !!input.f && $('senzaRicarica').checked;
     reg.call(this,dt,input,dir);
+    if(input.lancioAuto && this.hook?.kind==='pull')this.hook.lancioAuto=true;
     tensioneReg(this,dt);
     if(this.sovraccarico) aggiornaScarica(this,dt);
     if (!firing && this.faro) { this.en=0; this.cd.f=18*this.m.cd; }
@@ -622,7 +625,7 @@ function bracciaReg(rig,bones,scale) {
       }
       const inAttacco=(p.hook && p.tiro===s) || p.corda?.arm===s;
       const presa=presaReg(p,s);
-      if(p.hp>0 && (presa || (p.sovraccarico && !p.faro && !inAttacco))){
+      if(p.hp>0 && (presa || (p.sovraccarico && p.mode!=='ride' && !p.faro && !inAttacco))){
         f.parent.localToWorld(start.copy(home));
         const path=presa?avvolgiReg(presa,start,reach,cable.n,dir):spiraleReg(p,s,start,cable.n);
         end.copy(path[cable.n]);

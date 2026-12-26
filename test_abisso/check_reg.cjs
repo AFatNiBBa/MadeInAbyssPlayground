@@ -215,3 +215,29 @@ console.log('OK: origine del fascio e rinculo con giunti simulati');
   assert(p.pos.z>5);
   console.log('OK: presa E/Q/C, trascinamento, Z/X, salto, orbita, riuso aggancio e chiusura');
 }
+{
+  const Enemy=class{},Snd={play(){}},clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
+  const {inputCavo,separaPresa,installaContattoReg}=eval('"use strict";'+fs.readFileSync('test_abisso/cavo.js','utf8')+'\n;({inputCavo,separaPresa,installaContattoReg})');
+  Vec.prototype.setY=function(y){this.y=y;return this};
+  const corpo=z=>({h:2,hw:.6,pos:V(0,0,z),vel:V(),rig:{root:{position:V(0,0,z)}},center(){return this.pos.clone().add(UP)}});
+  const p=Object.assign(corpo(0),{id:'brina',ground:true,ready:()=>true,release(){this.hook.st='back'},throwHeld(){this.lanciato=this.held.e;this.held=null},fwd:()=>V(0,0,1)});
+  installaContattoReg(p);
+  assert(inputCavo(p,{pV:true},.016).lancioAuto);
+  const e=corpo(9);
+  p.hook={legato:true,e,st:'stuck',min:1.8,len:9};
+  p.ready('dash');p.release();assert.equal(p.hook.st,'stuck');
+  const i=inputCavo(p,{pV:true},.016);
+  assert(!i.pV && p.hook.lancioAuto && p.hook.len===1.8 && !p.lanciato);
+  e.pos.z=0;
+  separaPresa(p,e,.016);
+  assert.equal(e.pos.z,1.8);
+  const move=World.move;
+  World.move=(b,dt)=>{if(b.vel.z<0)move(b,dt)};
+  e.pos.z=.4;
+  separaPresa(p,e,.016);
+  World.move=move;
+  assert(Math.abs(e.pos.z-p.pos.z-1.8)<1e-6);
+  inputCavo(p,{},.016);
+  assert(p.lanciato===e && p.hook.st==='back');
+  console.log('OK: Shift, V libero e con presa distante, separazione anche contro un muro');
+}
