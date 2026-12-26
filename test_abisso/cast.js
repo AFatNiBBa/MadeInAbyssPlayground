@@ -324,25 +324,26 @@ async function avviaAbisso() {
   installaLegatura(Player.prototype);
   installaVincoloCaress();
   const foto=document.getElementById('foto');
+  let fotoAttiva=false;
   function mostraFoto(on){
-    foto.checked=on;
+    fotoAttiva=on;
     document.body.classList.toggle('foto',on);
     if(on)foto.blur();
   }
-  foto.onchange=()=>mostraFoto(foto.checked);
+  foto.onclick=()=>mostraFoto(true);
   window.addEventListener('keydown',ev=>{
-    if(!foto.checked)return;
+    if(!fotoAttiva)return;
     ev.stopImmediatePropagation();
     if(ev.code==='Escape')mostraFoto(false);
   },true);
   window.addEventListener('mousedown',ev=>{
-    if(!foto.checked)return;
+    if(!fotoAttiva)return;
     ev.stopImmediatePropagation();
     mostraFoto(false);
   },true);
   const riprendiFoto=Game.resume;
   Game.resume=function(...args){
-    if(foto.checked){mostraFoto(false);return;}
+    if(fotoAttiva){mostraFoto(false);return;}
     return riprendiFoto.apply(this,args);
   };
   installaContattoReg(Player.prototype);
