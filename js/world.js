@@ -1,0 +1,84 @@
+const CELL = 2; let NX = 112, NY = 30; // la modalità Esplora usa una griglia più grande
+const NOISE = `float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*ns(p);p=p*2.03+7.;a*=.5;}return s;}`;
+const World = {
+  R: 60, y0: 0, t: { value: 0 }, grid: new Int32Array(NX * NY * NX).fill(-1), blocks: [], dirty: false, chk: 0,
+  id(x, y, z) { return x < 0 || y < 0 || z < 0 || x >= NX || z >= NX || y >= NY ? -1 : x + NX * (z + NX * y); },
+  c(v) { return Math.floor(v / CELL) + NX / 2; },
+  at(x, y, z) { const i = this.id(this.c(x), Math.floor(y / CELL), this.c(z)); return i < 0 ? -1 : this.grid[i]; },
+  solid(x, y, z) { return this.at(x, y, z) >= 0; },
+  box(b) {
+    for (let x = this.c(b.pos.x - b.hw); x <= this.c(b.pos.x + b.hw); x++) for (let z = this.c(b.pos.z - b.hw); z <= this.c(b.pos.z + b.hw); z++)
+      for (let y = Math.floor(b.pos.y / CELL); y <= Math.floor((b.pos.y + b.h) / CELL); y++) { const i = this.id(x, y, z); if (i >= 0 && this.grid[i] >= 0) return true; } return false;
+  },
+  libera(b, dt) { // compenetrazione: esce dalla parte più vicina, altrimenti risale
+    const p = b.pos, o = p.clone(); for (const r of [.12, .3, .55, .9]) for (const a of [V(0, 1, 0), V(0, -1, 0), V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1)]) { p.copy(o).addScaledVector(a, r); if (p.y >= this.y0 && !this.box(b)) return; } p.copy(o); p.y += 14 * dt;
+  },
+  move(b, dt) { // collisione AABB contro i blocchi
+    b.ground = false; b.hitN = null; if (this.box(b)) this.libera(b, dt);
+    const n = Math.max(1, Math.ceil(b.vel.length() * dt / .5)), s = dt / n;
+    for (let i = 0; i < n; i++) for (const a of ['x', 'z', 'y']) {
+      const d = b.vel[a] * s; if (!d) continue; const old = b.pos[a]; b.pos[a] += d;
+      if (this.box(b)) { if (a === 'y') { if (d < 0) { const top = (Math.floor(b.pos.y / CELL) + 1) * CELL + .001; b.pos.y = top - old < .6 && top >= b.pos.y ? Math.max(old, top) : old; b.ground = true; } else b.pos.y = old; } else { b.pos[a] = old; b.hitN = V(); b.hitN[a] = -Math.sign(d); } b.vel[a] = 0; }
+      if (a === 'y' && b.pos.y <= this.y0) { b.pos.y = this.y0; b.ground = true; if (b.vel.y < 0) b.vel.y = 0; }
+    }
+    const r = Math.hypot(b.pos.x, b.pos.z); if (r > this.R) { b.pos.x *= this.R / r; b.pos.z *= this.R / r; b.edge = true; } else b.edge = false;
+  },
+  ray(o, d, max) { // DDA
+    let x = this.c(o.x), y = Math.floor(o.y / CELL), z = this.c(o.z); const st = [Math.sign(d.x), Math.sign(d.y), Math.sign(d.z)], c = [x, y, z], O = [o.x + NX, o.y, o.z + NX], D = [d.x, d.y, d.z], tm = [], td = [];
+    for (let i = 0; i < 3; i++) { td[i] = D[i] ? Math.abs(CELL / D[i]) : 1e9; tm[i] = D[i] ? ((c[i] + (st[i] > 0 ? 1 : 0)) * CELL - O[i]) / D[i] : 1e9; } const gr = d.y < 0 ? (this.y0 - o.y) / d.y : 1e9; let t = 0, ax = 1;
+    for (let k = 0; k < 160; k++) { const id = this.id(...c), b = id < 0 ? -1 : this.grid[id]; if (b >= 0 && k > 0) { const n = V(); n.setComponent(ax, -st[ax]); return { dist: t, point: o.clone().addScaledVector(d, t), normal: n, block: b }; } ax = tm[0] < tm[1] ? (tm[0] < tm[2] ? 0 : 2) : (tm[1] < tm[2] ? 1 : 2); t = tm[ax]; if (t > max || t > gr) break; tm[ax] += td[ax]; c[ax] += st[ax]; }
+    return gr <= max && gr >= 0 ? { dist: gr, point: o.clone().addScaledVector(d, gr), normal: UP.clone(), block: -1 } : null;
+  },
+  put(x, y, z, c) { const i = this.id(x, y, z); if (i < 0 || this.grid[i] >= 0) return; this.grid[i] = this.blocks.length; this.blocks.push({ x, y, z, i, on: true, c, p: V((x - NX / 2 + .5) * CELL, (y + .5) * CELL, (z - NX / 2 + .5) * CELL) }); },
+  remove(k, fx = true) {
+    const b = this.blocks[k]; if (!b || !b.on) return null; b.on = false; this.grid[b.i] = -1; const m = new THREE.Matrix4().makeScale(0, 0, 0); this.mesh.setMatrixAt(k, m); this.dirty = true; this.chk = .15; if (fx) { FX.debris(b.p, 3, b.c, 8, .8); FX.puff(b.p, 2, 0xcfd8cc, 4, 1.1); } return b;
+  },
+  blast(p, r, max = 99) { let n = 0; for (let k = 0; k < this.blocks.length && n < max; k++) { const b = this.blocks[k]; if (b.on && b.p.distanceTo(p) < r) { this.remove(k); n++; } } if (n) Snd.play('break'); return n; },
+  collapse() { // i blocchi rimasti senza sostegno crollano
+    const seen = new Uint8Array(this.grid.length), q = []; for (const b of this.blocks) if (b.on && b.y === 0) { seen[b.i] = 1; q.push(b); }
+    while (q.length) { const b = q.pop(); for (const [a, c, d] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const i = this.id(b.x + a, b.y + c, b.z + d); if (i >= 0 && this.grid[i] >= 0 && !seen[i]) { seen[i] = 1; q.push(this.blocks[this.grid[i]]); } } }
+    let n = 0; this.blocks.forEach((b, k) => { if (b.on && !seen[b.i]) { this.remove(k, n < 45); n++; } }); this.chk = 0; if (n > 4) { G.shake(.5); Snd.play('break'); Snd.play('heavy'); }
+  },
+  restore() { const M = new THREE.Matrix4(); this.blocks.forEach((b, k) => { if (!b.on) { b.on = true; this.grid[b.i] = k; this.mesh.setMatrixAt(k, M.makeTranslation(b.p.x, b.p.y, b.p.z)); } }); this.mesh.instanceMatrix.needsUpdate = true; },
+  build() {
+    const S = G.scene; let seed = 41; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const pal = [0xf2dfba, 0xead3aa, 0xe6d6b4, 0xd9d2b4], trim = [0xd99a78, 0xe0a884], moss = [0x8fbf96, 0xa5cc9c];
+    const cc = (y, top) => new THREE.Color(top && rnd() < .7 ? moss[Math.floor(rnd() * 2)] : y % 4 === 3 ? trim[Math.floor(rnd() * 2)] : pal[Math.floor(rnd() * 4)]).multiplyScalar(.9 + rnd() * .15);
+    const wall = (x, z, w, d, h, win = true) => { for (let i = 0; i < w; i++) for (let k = 0; k < d; k++) { const edge = i === 0 || k === 0 || i === w - 1 || k === d - 1; if (!edge) continue; const H = Math.max(1, h - Math.floor(rnd() * 3)); for (let y = 0; y < H; y++) { if (win && y % 4 === 2 && (i + k) % 3 === 1) continue; if (win && y < 2 && ((i === Math.floor(w / 2) && w > 3) || (k === Math.floor(d / 2) && d > 3))) continue; this.put(x + i, y, z + k, cc(y, y === H - 1)); } } };
+    wall(12, 12, 7, 6, 10); wall(44, 10, 6, 8, 12); wall(10, 42, 7, 7, 11); wall(43, 44, 8, 6, 9); // palazzi
+    wall(24, 8, 1, 9, 9, false); wall(28, 8, 1, 9, 10, false); wall(35, 50, 1, 8, 10, false); wall(39, 50, 1, 8, 9, false); // vicoli gemelli per i salti
+    wall(8, 27, 9, 1, 8, false); wall(8, 31, 9, 1, 9, false); wall(48, 26, 8, 1, 9); wall(48, 35, 8, 1, 7);
+    for (const [x, z, h] of [[24, 24, 7], [39, 24, 8], [24, 39, 8], [39, 39, 7], [20, 32, 5], [43, 31, 6], [31, 19, 5], [32, 44, 6]]) wall(x, z, 2, 2, h, false); // colonne
+    for (let i = 24; i < 41; i++) { this.put(i, 7, 24, cc(3)); } for (let i = 24; i < 41; i++) if (i < 30 || i > 33) this.put(i, 7, 40, cc(3)); // acquedotti
+    for (let i = 0; i < 45; i++) { const x = 8 + Math.floor(rnd() * 48), z = 8 + Math.floor(rnd() * 48); if (Math.hypot(x - 32, z - 32) > 6 && Math.hypot(x - 32, z - 32) < 28) { this.put(x, 0, z, cc(0, true)); if (rnd() < .3) this.put(x, 1, z, cc(1, true)); } }
+    const stone = canvasTex(256, 256, (x, w) => { x.fillStyle = '#eee'; x.fillRect(0, 0, w, w); for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${rand() < .5 ? '80,110,130' : '255,255,255'},${rand(.03, .1)})`; x.beginPath(); x.ellipse(rand(w), rand(w), rand(6, 46), rand(3, 13), rand(3), 0, TAU); x.fill(); } x.strokeStyle = 'rgba(50,65,90,.6)'; x.lineWidth = 5; x.strokeRect(0, 0, w, w); x.beginPath(); x.moveTo(0, 128); x.lineTo(256, 128); x.moveTo(110, 0); x.lineTo(114, 128); x.moveTo(170, 128); x.lineTo(166, 256); x.stroke(); x.lineWidth = 2; });
+    const g = smoothN(new THREE.BoxGeometry(CELL, CELL, CELL)), n = this.blocks.length, M = new THREE.Matrix4(); this.mesh = new THREE.InstancedMesh(g, toonMat(0xffffff, { map: stone }), n); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
+    const ol = new THREE.InstancedMesh(g, outlineMat(), n); ol.instanceMatrix = this.mesh.instanceMatrix; ol.frustumCulled = false; this.blocks.forEach((b, k) => { this.mesh.setMatrixAt(k, M.makeTranslation(b.p.x, b.p.y, b.p.z)); this.mesh.setColorAt(k, b.c); }); S.add(this.mesh, ol);
+    // suolo dipinto con caustiche
+    const gt = canvasTex(1024, 1024, (x, w) => { x.fillStyle = '#7fb79c'; x.fillRect(0, 0, w, w); const cs = ['#94c8a4', '#6aa694', '#d8c998', '#a9cfa0', '#5c9a92', '#e6d6a6']; for (let i = 0; i < 1500; i++) { x.globalAlpha = rand(.06, .28); x.fillStyle = pick(cs); x.beginPath(); x.ellipse(rand(w), rand(w), rand(8, 70), rand(3, 18), rand(3), 0, TAU); x.fill(); } x.globalAlpha = .5; x.strokeStyle = '#4c8684'; for (let i = 0; i < 260; i++) { const a = rand(w), b = rand(w); x.lineWidth = rand(1, 3); x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a + rand(-9, 9), b - 10, a + rand(-13, 13), b - rand(10, 24)); x.stroke(); } }); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.repeat.set(12, 12); gt.anisotropy = 8;
+    const gm = new THREE.MeshToonMaterial({ map: gt, gradientMap: toonMat(0).gradientMap }); gm.onBeforeCompile = s => { s.uniforms.uT = this.t; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwP=(modelMatrix*vec4(position,1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 wP;uniform float uT;${NOISE}`).replace('#include <opaque_fragment>', `vec2 q=wP.xz*.22;float ca=abs(ns(q+uT*.25)-ns(q*1.3-uT*.2+9.));outgoingLight+=vec3(.75,.95,.8)*smoothstep(.07,.0,ca)*.2;\n#include <opaque_fragment>`); };
+    const gr = new THREE.Mesh(new THREE.CircleGeometry(170, 64), gm); gr.rotation.x = -Math.PI / 2; gr.receiveShadow = true; S.add(gr);
+    // piazza centrale
+    const pz = new THREE.Mesh(new THREE.RingGeometry(8.4, 9.4, 64), toonMat(0xd8735a)); pz.rotation.x = -Math.PI / 2; pz.position.y = .03; pz.receiveShadow = true; S.add(pz); const pz2 = pz.clone(); pz2.scale.setScalar(.45); S.add(pz2);
+    // cielo + mare sospeso
+    S.add(new THREE.Mesh(new THREE.SphereGeometry(420, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { t: this.t }, vertexShader: `varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying vec3 p;uniform float t;${NOISE}void main(){float h=max(p.y,0.);vec3 c=mix(vec3(.98,.84,.62),vec3(.34,.7,.74),smoothstep(0.,.22,h));c=mix(c,vec3(.05,.2,.42),smoothstep(.15,.9,h));vec2 q=p.xz/(p.y+.16);float f=fbm(q*1.6+t*.012),g=fbm(q*1.6+vec2(.12,.16)+t*.012);float m=smoothstep(.5,.56,f);vec3 cl=mix(vec3(1.,.95,.84),vec3(.52,.74,.82),smoothstep(-.02,.1,g-f+.03));c=mix(c,cl,m*smoothstep(.02,.16,h)*(1.-smoothstep(.45,.8,h))*.85);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}` })));
+    const sea = new THREE.Mesh(new THREE.CircleGeometry(260, 48), new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { t: this.t }, vertexShader: `varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying vec2 p;uniform float t;${NOISE}void main(){vec2 q=p*.05;float a=abs(fbm(q+t*.05)-fbm(q*1.2-t*.04+4.));float l=smoothstep(.06,.0,a);vec3 c=mix(vec3(.06,.42,.58),vec3(.6,.95,.95),l);gl_FragColor=vec4(c,(.38+l*.4)*smoothstep(250.,60.,length(p)));\n#include <colorspace_fragment>\n}` })); sea.rotation.x = Math.PI / 2; sea.position.y = 75; S.add(sea);
+    // raggi di luce
+    const rt = canvasTex(64, 256, (x, w, h) => { const i = x.createImageData(w, h); for (let a = 0; a < w; a++) for (let b = 0; b < h; b++) { const o = (b * w + a) * 4; i.data[o] = 255; i.data[o + 1] = 250; i.data[o + 2] = 215; i.data[o + 3] = 255 * Math.sin(a / w * Math.PI) ** 2 * Math.sin((1 - b / h) * Math.PI / 2) * .24; } x.putImageData(i, 0, 0); });
+    this.rays = []; for (let i = 0; i < 11; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(rand(7, 17), 95), new THREE.MeshBasicMaterial({ map: rt, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); const a = i / 11 * TAU; m.position.set(Math.cos(a) * rand(28, 75), 36, Math.sin(a) * rand(28, 75)); m.rotation.z = .3; S.add(m); this.rays.push(m); }
+    // città lontana capovolta e torri
+    const far = toonMat(0x6fb0b4); for (let i = 0; i < 64; i++) { const a = i / 64 * TAU + rnd() * .08, r = 84 + rnd() * 62, h = 14 + rnd() * 50, w = 5 + rnd() * 9, m = new THREE.Mesh(GEO.box, far); m.scale.set(w, h, w); m.position.set(Math.cos(a) * r, h / 2 - 2, Math.sin(a) * r); m.rotation.set((rnd() - .5) * .22, rnd() * 3, (rnd() - .5) * .22); S.add(m); if (rnd() < .5) { const d = new THREE.Mesh(rnd() < .5 ? GEO.half : GEO.cone, far); d.scale.set(w * .7, w, w * .7); d.position.set(0, h / 2 + (d.geometry === GEO.cone ? w / 2 : 0), 0); d.position.applyEuler(m.rotation).add(m.position); d.rotation.copy(m.rotation); S.add(d); } }
+    for (let i = 0; i < 22; i++) { const a = rnd() * TAU, r = 40 + rnd() * 110, h = 10 + rnd() * 24, m = new THREE.Mesh(GEO.box, far); m.scale.set(6, h, 6); m.position.set(Math.cos(a) * r, 77 - h / 2, Math.sin(a) * r); S.add(m); }
+    // alghe, coralli, pesci
+    const wg = new THREE.PlaneGeometry(.35, 1.5, 1, 4); wg.translate(0, .75, 0); const wp = wg.attributes.position; for (let i = 0; i < wp.count; i++) wp.setX(i, wp.getX(i) * (1 - wp.getY(i) / 1.6)); const wm = new THREE.MeshToonMaterial({ color: 0xffffff, side: THREE.DoubleSide, gradientMap: gm.gradientMap }); wm.onBeforeCompile = s => { s.uniforms.uT = this.t; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', 'vec3 transformed=position;float hh=position.y*position.y;transformed.x+=sin(uT*1.7+instanceMatrix[3].x*.4+position.y)*.17*hh;transformed.z+=cos(uT*1.3+instanceMatrix[3].z*.4)*.13*hh;'); };
+    const wN = 2600, weed = new THREE.InstancedMesh(wg, wm, wN), E = new THREE.Euler(), Q = new THREE.Quaternion(); for (let i = 0; i < wN; i++) { let x, z; do { const a = rnd() * TAU, r = 10 + Math.sqrt(rnd()) * 66, k = Math.floor(rnd() * 5); x = Math.cos(a) * r; z = Math.sin(a) * r; if (k) { x = Math.round(x / 7) * 7 + (rnd() - .5) * 5; z = Math.round(z / 7) * 7 + (rnd() - .5) * 5; } } while (this.solid(x, .5, z) || Math.hypot(x, z) < 10); M.compose(V(x, 0, z), Q.setFromEuler(E.set(0, rnd() * 6, 0)), V(1, .4 + rnd() * .9, 1)); weed.setMatrixAt(i, M); weed.setColorAt(i, col([0x3fa88a, 0x65c08c, 0x2f8f8a, 0xf0a878, 0xe87f98][Math.floor(rnd() ** 1.8 * 5)])); } weed.frustumCulled = false; S.add(weed);
+    const cr = new Rig(), cm = [0xf0705a, 0xf6b04e, 0xc668c0, 0x48c0c8].map(c => cr.mat(c)); for (let i = 0; i < 55; i++) { const a = rnd() * TAU, r = 14 + rnd() * 54, x = Math.cos(a) * r, z = Math.sin(a) * r; if (this.solid(x, .5, z)) continue; const q = new THREE.Group(); q.position.set(x, 0, z); S.add(q); const m = cm[i % 4]; for (let k = 0; k < 4; k++) i % 3 ? cr.add(q, GEO.cap, m, [(k - 1.5) * .22, .4 + (k % 2) * .2, (k % 2) * .2], [.1, .45, .1], [0, k, (1.5 - k) * .35], k < 4) : cr.add(q, GEO.half, m, [(k % 2) * .55, k * .14, (k >> 1) * .5], [.5, .22, .5]); }
+    const fg = new THREE.OctahedronGeometry(.3, 0); fg.scale(.45, .8, 1.9); this.fishN = 170; this.fish = new THREE.InstancedMesh(fg, toonMat(0xffffff), this.fishN); this.fish.frustumCulled = false; for (let i = 0; i < this.fishN; i++) this.fish.setColorAt(i, col([0xffc878, 0xf08070, 0x90e8f0][i % 3])); S.add(this.fish);
+  },
+  update(dt) {
+    this.t.value += dt; if (this.dirty) { this.mesh.instanceMatrix.needsUpdate = true; this.dirty = false; } if (this.chk > 0 && (this.chk -= dt) <= 0) this.collapse();
+    const t = this.t.value, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), O = V(1, 1, 1); for (let i = 0; i < this.fishN; i++) { const g = i % 5, a = t * (.09 + g * .015) * (g % 2 ? 1 : -1) + g * 1.4 + (i * .618 % 1) * .6, r = 24 + g * 9 + Math.sin(i * 7) * 3; const p = V(Math.cos(a) * r, 25 + g * 5 + Math.sin(i * 3 + t) * 1.6, Math.sin(a) * r); Q.setFromAxisAngle(UP, -a + (g % 2 ? 0 : Math.PI) + Math.sin(t * 8 + i) * .15); M.compose(p, Q, O); this.fish.setMatrixAt(i, M); } this.fish.instanceMatrix.needsUpdate = true;
+    this.rays.forEach((r, i) => { r.rotation.y = Math.atan2(G.camera.position.x - r.position.x, G.camera.position.z - r.position.z); r.material.opacity = .55 + .4 * Math.sin(t * .5 + i * 2); });
+    if (Math.random() < dt * 14) { const c = G.camera.position; FX.dust.emit(V(c.x + rand(-28, 28), rand(0, 6), c.z + rand(-28, 28)), V(rand(-.3, .3), rand(1, 2.4), rand(-.3, .3)), rand(3, 6), rand(.05, .17), 0xe4fffa, { a: .5 }); }
+  }
+};
