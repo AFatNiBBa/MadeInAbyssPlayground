@@ -6,7 +6,7 @@ function configuraProvaLibera() {
   instant.onchange = () => store.set('abisso_senzaRicarica', instant.checked);
   const updatePlayer = Player.prototype.update;
   Player.prototype.update = function(...args) {
-    if(box.checked && G.state==='play' && this===G.player)allenaReg(this,args[0]);
+    if(box.checked && G.state==='play' && this===G.player && !this.faro?.sfera)allenaReg(this,args[0]);
     const result = updatePlayer.apply(this,args);
     if (instant.checked) {
       // Conserva la cadenza dei singoli proiettili, indipendente dagli FPS.
@@ -63,10 +63,13 @@ function configuraZoom() {
   const update = Cam.update, preview = Cam.menu;
   Cam.update = function(dt,real) {
     play.scale = damp(play.scale,play.target,14,real);
-    this.dist = base * Math.max(1,play.scale);
+    const sfera=G.player?.faro?.sfera;
+    const apertura=sfera?smooth(0,1.9,sfera.tempo)*(1-smooth(2.94,3.32,sfera.tempo)):0;
+    play.extra=damp(play.extra||0,43*apertura,apertura?12:5,real);
+    this.dist = base * Math.max(1,play.scale)+play.extra;
     update.call(this,dt,real);
     // Avvicina anche l'offset di spalla lungo il segmento già libero da ostacoli.
-    if (play.scale < 1 && this.f) {
+    if (play.scale < 1 && this.f && play.extra<.1) {
       const camera = G.camera, distance = camera.position.distanceTo(this.f);
       if (distance > 1.1) {
         camera.position.lerp(this.f,1-Math.max(play.scale,1.1/distance));
@@ -158,7 +161,7 @@ async function avviaAbisso() {
   const T = THREE, Q = () => new T.Quaternion();
   const cast = {
     brina: ['Reg', 'Cyborg · braccia estensibili', 1.94,
-      'In sovraccarico avanzi a balzi. Tieni premuto l’attacco leggero per allargare i cavi. Salta verso una parete per aggrapparti.',
+      'In sovraccarico avanzi a balzi. Tieni premuto l’attacco leggero per allargare i cavi. L’Inceneritore genera una sfera distruttiva.',
       'Tieni {heavy} per lasciare il braccio disteso. {ritrai} accorcia il cavo, {estendi} lo allunga. {e} lega o sgancia, {q} tira, {c} ti porta alla presa, {v} afferra e lancia.',
       ['Pugni meccanici','Pugno telescopico','Presa e oscillazione','Richiamo del braccio','Afferra / lascia','Lancio','Sovraccarico (attiva / disattiva)','Inceneritore']],
     ottone: ['Bondrewd', 'Fischietto bianco · reliquie', 2.45,
@@ -320,6 +323,7 @@ async function avviaAbisso() {
   installaContattoReg(Player.prototype);
   const dispose = Player.prototype.dispose;
   Player.prototype.dispose = function(){
+    if(this.faro?.sfera)eliminaGuscio(this.faro.sfera);
     this.rig.liberaOmbra?.();
     return dispose.call(this);
   };
@@ -359,7 +363,8 @@ async function avviaAbisso() {
   };
   const update = pp.update;
   pp.update = function(dt,input) {
-    if(this.id==='brina')input=inputCavo(this,comandiReg(this,input,dt),dt);
+    if(this.faro?.sovraccarico)input={mx:0,my:0,f:input.f};
+    else if(this.id==='brina')input=inputCavo(this,comandiReg(this,input,dt),dt);
     if(this.id==='sciro')input=partenzaFaputa(this,input);
     return update.call(this,dt,input);
   };
@@ -372,6 +377,7 @@ async function avviaAbisso() {
     if(crouch)this.gallop=true;
     try { animate.apply(this,args); }
     finally { if(crouch)this.gallop=running; }
+    if(this.faro?.sfera && this.hp>0)this.rig.root.visible=true;
     if(this.id==='brina' && this.mode==='ride' && this.hp>0)posaInGroppa(this);
     else if(this.sovraccarico && this.hp>0) posaScarica(this);
     this.rig.retarget?.(this,args[0]);
@@ -387,7 +393,10 @@ async function avviaAbisso() {
     if(input.lancioAuto && this.hook?.kind==='pull')this.hook.lancioAuto=true;
     tensioneReg(this,dt);
     if(this.sovraccarico) aggiornaScarica(this,dt);
-    if (!firing && this.faro) { this.en=0; this.cd.f=18*this.m.cd; }
+    if (!firing && this.faro) {
+      this.faro.sovraccarico=!!this.sovraccarico;
+      this.en=0; this.cd.f=18*this.m.cd;
+    }
   };
   pp.sciro = function(dt,input,dir) {
     if (input.pR && this.ready('r',6)) {

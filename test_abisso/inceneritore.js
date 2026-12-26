@@ -71,6 +71,7 @@ function installaInceneritore() {
   const pp=Player.prototype;
   pp.faroVia=function(o,d,r,w,limit,raggio){
     const F=this.faro;
+    if(F.sovraccarico)return avviaSfera(this,F);
     F.hold=this.tieniFascio;
     F.nextArc=0;
     F.scintille=0;
@@ -105,6 +106,7 @@ function installaInceneritore() {
   };
 
   pp.faroFascio=function(dt,F,r,w,limit,len,dur,raggio){
+    if(F.sfera)return aggiornaSfera(this,F,dt,cenere);
     if(F.hold && !this.tieniFascio && F.release==null)F.release=F.t;
     const fine=F.hold?(F.release==null?Infinity:F.release+.15):dur;
     if(F.t>=fine){
