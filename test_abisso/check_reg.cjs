@@ -199,5 +199,19 @@ console.log('OK: origine del fascio e rinculo con giunti simulati');
       assert(path[96].clone().addScaledVector(dir,.62).sub(path[32]).length()<1e-6);
     }
   }
-  console.log('OK: presa E/Q/C, trascinamento, Z/X, salto, riuso aggancio e chiusura');
+  World.move=(b,dt)=>b.pos.addScaledVector(b.vel,dt);
+  const anchor=V(0,1,7);
+  const p={pos:V(),vel:V(0,17,35),mode:'norm',lunge:1,sovraccarico:true,
+    balzoReg:{aggancio:true,tempo:0},center(){return this.pos.clone().add(UP)},
+    hookPoint:()=>anchor.clone(),hook:{st:'stuck',legato:true,len:7,min:1}};
+  inputCavo(p,{mx:0,my:0},1/60);
+  assert(Math.abs(p.vel.x)>34 && Math.abs(p.vel.z)<.001);
+  for(let n=0;n<20;n++){
+    p.vel.y-=38/60;
+    p.pos.addScaledVector(p.vel,1/60);
+    tensioneReg(p,1/60);
+    assert(p.center().sub(anchor).length()<7.001 && p.hook.legato);
+  }
+  assert(p.pos.z>5);
+  console.log('OK: presa E/Q/C, trascinamento, Z/X, salto, orbita, riuso aggancio e chiusura');
 }

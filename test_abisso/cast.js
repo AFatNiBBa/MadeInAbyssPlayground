@@ -159,7 +159,7 @@ async function avviaAbisso() {
   const cast = {
     brina: ['Reg', 'Cyborg · braccia estensibili', 1.94,
       'In sovraccarico avanzi a balzi. Tieni premuto l’attacco leggero per allargare i cavi. Salta verso una parete per aggrapparti.',
-      'Tieni {heavy} per lasciare il braccio disteso. Usa {jump} per staccarti dal muro. Con ricarica istantanea tieni {f} per prolungare il raggio.',
+      'Tieni {heavy} per lasciare il braccio disteso. {ritrai} accorcia il cavo, {estendi} lo allunga. {e} lega o sgancia, {q} tira, {c} ti lancia verso la presa.',
       ['Pugni meccanici','Pugno telescopico','Presa e oscillazione','Richiamo del braccio','Afferra / lascia','Lancio','Sovraccarico (attiva / disattiva)','Inceneritore']],
     ottone: ['Bondrewd', 'Fischietto bianco · reliquie', 2.45,
       'Combina il colpo di coda con le armi degli avambracci. Sparagmos concentra il danno in un raggio continuo.',
@@ -605,15 +605,21 @@ function bracciaReg(rig,bones,scale) {
     socket.add(neck);
     f.add(socket);
     socket.visible=false;
-    return {s,f,home:f.position.clone(),axis:hand.position.clone().normalize(),
+    return {s,f,hand,upper:bones.get('upper_arm.'+s),home:f.position.clone(),axis:hand.position.clone().normalize(),
       socket,reach:scale*(hand.position.length()+.30)};
   });
   const start=V(),dir=V(),end=V(),axis=V(),world=new T.Quaternion(),parent=new T.Quaternion();
   rig.lancio=p=>{
     rig.root.updateMatrixWorld(true);
-    for(const {s,f,home,axis:local,reach,socket} of parts){
+    const appoggi=p.held?.mesh && massoReg(p);
+    for(const parte of parts){
+      const {s,f,home,axis:local,reach,socket}=parte;
       socket.visible=false;
       const cable=p.chains[s];
+      if(appoggi){
+        sorreggiReg(p,parte,cable,appoggi,scale);
+        continue;
+      }
       const inAttacco=(p.hook && p.tiro===s) || p.corda?.arm===s;
       const presa=presaReg(p,s);
       if(p.hp>0 && (presa || (p.sovraccarico && !p.faro && !inAttacco))){
