@@ -245,16 +245,37 @@ function preparaFarCaress(bones){
     m.position.z=z;
     ugello.add(m);
   }
-  sezione(.068,.034,-.045,.158,nero);
-  for(let i=0;i<3;i++){
-    const z=-.043+i*.051;
-    sezione(.072,.037,z,.044,acciaio);
-    sezione(.073,.038,z,.005,bordo);
+  // Lamelle a V, incassate fra le guide laterali.
+  function dettaglio(x,y,z,w,h,l,mat,angolo=0){
+    const pezzo=new T.Mesh(new T.BoxGeometry(w,h,l),mat);
+    pezzo.position.set(x,y,z);
+    pezzo.rotation.y=angolo;
+    ugello.add(pezzo);
   }
-  sezione(.065,.03,.109,.012,bordo);
+  sezione(.068,.034,-.045,.158,nero);
+  for(const lato of [-1,1]){
+    for(let i=0;i<6;i++){
+      const z=-.034+i*.024;
+      dettaglio(lato*.019,.035,z,.044,.007,.015,acciaio,lato*.47);
+      dettaglio(lato*.019,.039,z+.006,.044,.002,.0025,bordo,lato*.47);
+    }
+    dettaglio(lato*.039,.034,.032,.005,.009,.15,bordo);
+    dettaglio(lato*.064,0,.032,.012,.014,.15,acciaio);
+    dettaglio(lato*.031,.023,.167,.004,.003,.085,bordo);
+    const perno=new T.Mesh(new T.CylinderGeometry(.012,.012,.008,8),bordo);
+    perno.rotation.z=Math.PI/2;
+    perno.position.set(lato*.066,0,.104);
+    ugello.add(perno);
+    dettaglio(lato*.071,0,.104,.003,.003,.014,nero);
+  }
+  sezione(.073,.038,-.049,.008,bordo);
+  sezione(.072,.037,.106,.011,acciaio);
+  sezione(.07,.035,.117,.004,bordo);
   sezione(.059,.023,.121,.092,acciaio);
+  sezione(.062,.025,.203,.005,bordo);
   sezione(.059,.023,.214,.005,nero);
-  sezione(.061,.024,.22,.009,bordo,true);
+  sezione(.063,.026,.22,.006,bordo,true);
+  sezione(.052,.018,.227,.003,acciaio,true);
   punta.position.z=.231;
   ugello.add(punta);
 
