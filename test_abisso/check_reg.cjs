@@ -173,7 +173,7 @@ console.log('OK: origine del fascio e rinculo con giunti simulati');
   installaLegatura(pp);
   for(const kind of ['pull','zip','attach']){
     const reg=Object.assign(Object.create(pp),{tiro:'R',attivazioni:0,hw:.55,ground:true,mode:'norm',deal(){},center:()=>V(0,1,0),hookPoint:h=>h.e.center()});
-    const c=V(0,1,6), h=reg.hook={kind,e:{center:()=>c.clone(),radius:.9,vel:V(),stagger(){}}};
+    const c=V(0,1,6), h=reg.hook={kind,e:{center:()=>c.clone(),radius:.9,light:true,vel:V(),stagger(){}}};
     reg.land(h);
     for(let i=0;i<15;i++)reg.drawHook(1/60);
     assert.equal(reg.attivazioni,0);
@@ -200,6 +200,24 @@ console.log('OK: origine del fascio e rinculo con giunti simulati');
     }
   }
   World.move=(b,dt)=>b.pos.addScaledVector(b.vel,dt);
+  for(const light of [true,false]){
+    const e={light,vel:V(),stagger(){}};
+    const reg={ground:false,mode:'norm',lunge:1,sovraccarico:true,balzoReg:{aggancio:true,tempo:0},
+      pos:V(0,4,0),vel:V(0,12,35),center(){return this.pos.clone().add(UP)},
+      hookPoint:()=>V(0,1,9),hook:{e,st:'stuck',legato:true,len:4,min:2}};
+    inputCavo(reg,{mx:0,my:0},1/60);
+    assert.equal(Math.abs(reg.vel.x),light?0:35);
+    tensioneReg(reg,1/60);
+    assert.equal(e.vel.z<0,light);
+    assert.equal(reg.pos.z>0,!light);
+    assert.equal(e.vel.y,0);
+    reg.ground=true;
+    reg.pos.set(0,0,0);e.vel.set(0,0,0);
+    tensioneReg(reg,1/60);
+    assert.equal(e.vel.z<0,light);
+    assert.equal(reg.pos.z>0,!light);
+  }
+  console.log('OK: trazione leggeri e ancoraggio pesanti a terra e in volo');
   const anchor=V(0,1,7);
   const p={pos:V(),vel:V(0,17,35),mode:'norm',lunge:1,sovraccarico:true,
     balzoReg:{aggancio:true,tempo:0},center(){return this.pos.clone().add(UP)},
@@ -224,6 +242,7 @@ console.log('OK: origine del fascio e rinculo con giunti simulati');
   installaContattoReg(p);
   assert(inputCavo(p,{pV:true},.016).lancioAuto);
   const e=corpo(9);
+  e.light=true;
   p.hook={legato:true,e,st:'stuck',min:1.8,len:9};
   p.ready('dash');p.release();assert.equal(p.hook.st,'stuck');
   const i=inputCavo(p,{pV:true},.016);

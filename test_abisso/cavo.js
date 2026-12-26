@@ -63,6 +63,7 @@ function inputCavo(p,input,dt){
     h.len=h.min;
     Snd.play('reel');
   }
+  if(h.lancioAuto && h.e && !h.e.light)h.lancioAuto=false;
   if(h.lancioAuto && h.e && p.center().sub(h.e.center()).length()<=h.min+.45){
     p.release();
     p.held={e:h.e};
@@ -72,6 +73,8 @@ function inputCavo(p,input,dt){
     return i;
   }
   if(delta && !h.lancioAuto)h.len=clamp(h.len+delta,h.min,46);
+  // Solo superfici e nemici pesanti possono sostenere il peso di Reg.
+  if(h.e?.light)return i;
   if(p.mode==='norm' && !p.ground){
     p.lunge=Math.max(p.lunge,dt+.03);
     const yaw=Cam.yaw-Math.atan2(i.mx,i.my);
@@ -98,12 +101,14 @@ function tensioneReg(p,dt){
   const h=p.hook;
   if(!h?.legato || h.st!=='stuck' || h.e?.dead || dt<=0)return;
   const e=h.e, d=p.center().sub(p.hookPoint(h));
-  if(e && p.ground)d.y=0;
+  // Trascina sul terreno anche durante il salto, senza sollevare la preda.
+  const limite=e?.light?Math.max(h.min,Math.sqrt(Math.max(0,h.len*h.len-d.y*d.y))):h.len;
+  if(e?.light)d.y=0;
   const distanza=d.length();
   if(distanza<.001)return;
   d.multiplyScalar(1/distanza);
-  const extra=distanza-h.len;
-  if(e && p.ground){
+  const extra=distanza-limite;
+  if(e?.light){
     if(extra>0){
       const v=Math.min(48,extra/dt);
       e.vel.x=d.x*v;
@@ -244,6 +249,10 @@ function separaPresa(p,e,dt){
     return delta.dot(d);
   }
   const manca=min-distanza;
+  if(!e.light){
+    sposta(p,-manca);
+    return;
+  }
   const residuo=manca-sposta(e,manca);
   if(residuo>.001)sposta(p,-residuo);
   const verso=e.vel.dot(d);
