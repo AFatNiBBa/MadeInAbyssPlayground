@@ -1,13 +1,15 @@
 class Enemy {
   constructor(o, p, lv) {
-    Object.assign(this, { light: false, boss: false, hw: .7, h: 1.6, hc: 1, radius: 1, grav: 30, fly: false }, o); this.pos = p.clone(); this.vel = V(); this.lv = lv; this.maxhp = this.hp = o.hp * (1 + (lv - 1) * .13); this.power = 1 + (lv - 1) * .07; this.rig = o.build(); G.scene.add(this.rig.root); this.yaw = rand(TAU); this.rig.root.rotation.order = 'YXZ'; this.st = 'idle'; this.t = rand(.4, 1.6); this.ph = rand(9); this.fl = 0; this.stT = 0; this.netT = 0; this.bleedT = 0; this.burnT = 0; this.dt0 = 0; this.thrown = 0; this.born = 0; this.speed = 0;
+    Object.assign(this, { light: false, boss: false, hw: .7, h: 1.6, hc: 1, radius: 1, grav: 30, fly: false }, o); this.pos = p.clone(); this.vel = V(); this.lv = lv; this.maxhp = this.hp = o.hp * (1 + (lv - 1) * .13); this.power = 1 + (lv - 1) * .07; this.rig = o.build(); G.scene.add(this.rig.root); this.yaw = rand(TAU); this.rig.root.rotation.order = 'YXZ'; this.st = 'idle'; this.t = rand(.4, 1.6); this.ph = rand(9); this.fl = 0; this.stT = 0; this.bloccoT = 0; this.vincolo = null; this.bleedT = 0; this.burnT = 0; this.dt0 = 0; this.thrown = 0; this.born = 0; this.speed = 0;
     FX.puff(p, 14, 0xb8e8e0, 6, 1.4); FX.arc(this.center(), G.camera.quaternion, .5, 0x90ffe8, .5, true, 4); this.bar = document.createElement('div'); this.bar.className = 'ebar'; this.bar.innerHTML = '<i></i>'; if (!this.boss) document.getElementById('nums').appendChild(this.bar);
   }
   center() { return V(this.pos.x, this.pos.y + this.hc, this.pos.z); }
   near(p) { const c = this.center(), d = p.clone().sub(c), L = d.length(); return L < .01 ? c : c.add(d.multiplyScalar(Math.min(1, this.radius * .8 / L))); }
   stagger(t) { if (this.boss) t *= .2; this.stT = Math.max(this.stT, t); if (t > .3 && !this.boss) { this.st = 'idle'; this.t = .5; } }
-  net(t) { this.netT = t; if (!this.netM) { this.netM = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe07a).multiplyScalar(1.4), wireframe: true })); G.scene.add(this.netM); } this.netM.visible = true; if (!this.boss) { this.st = 'idle'; this.t = .6; } }
   mod(d) { return d; }
+  // un passo di gioco: vincolo = presa che lo trattiene (Far Caress), poi il cavo di Reg
+  passo(dt) { const v = this.vincolo; v?.prima(dt); this.update(dt); if (this.dead) return; v?.dopo(); G.player.seguiNemico(this, dt); }
+  dissolvi() { this.hp = 0; this.die(); }
   hit(dmg, o = {}) {
     if (this.dead || this.born < .3) return 0; const p = o.at || this.near(o.from || this.center()); dmg = this.mod(dmg, o); this.hp -= dmg; this.fl = .1; this.showT = 3; if (o.bleed) this.bleedT = o.bleed; if (o.burn) this.burnT = o.burn;
     if (!o.dot) { const c = o.color || G.player.def.color; o.tick ? (FX.sprite(p, 1.7, c, .1), FX.burst(p, 4, c, 7)) : FX.hit(p, o.crit ? 0xffffff : c, o.heavy); if (o.knock && !this.boss) { const d = o.dir ? o.dir.clone() : this.center().sub(o.from); d.y = 0; d.normalize(); this.vel.addScaledVector(d, o.knock * (this.heavyW ? .3 : 1)); if (o.up) this.vel.y += o.up * (this.heavyW ? .3 : 1); } if (!o.tick && !this.heavyW) this.stT = Math.max(this.stT, o.heavy ? .5 : .22); }
@@ -15,9 +17,9 @@ class Enemy {
   }
   die() {
     this.dead = true; G.kills++; const c = this.center(); Snd.play('die'); FX.sprite(c, this.radius * 7, this.color, .3); FX.sprite(c, this.radius * 9, this.color, .4, 'glow'); FX.burst(c, 60, this.color, 16, { size: .24, life: .9, grav: 8 }); FX.debris(c, 12, this.color, 12, .5 * this.radius); FX.puff(c, 14, 0xd0efe8, 7, 1.5); FX.arc(c, G.camera.quaternion, .5, this.color, .45, true, 6); G.shake(this.boss ? 1.5 : .45); if (this.boss) { G.slow(1.6, .2); Snd.play('toll'); } else G.stop(.05);
-    if (Math.random() < .3 || this.boss) Game.orb(c); this.rig.root.removeFromParent(); this.netM?.removeFromParent(); this.bar.remove(); this.free?.();
+    if (Math.random() < .3 || this.boss) Game.orb(c); this.rig.root.removeFromParent(); this.bar.remove(); this.free?.();
   }
-  remove() { this.dead = true; this.rig.root.removeFromParent(); this.netM?.removeFromParent(); this.bar.remove(); this.free?.(); }
+  remove() { this.dead = true; this.rig.root.removeFromParent(); this.bar.remove(); this.free?.(); }
   dist() { return this.center().distanceTo(G.player.center()); }
   to(out = V()) { return out.copy(G.player.pos).sub(this.pos).setY(0).normalize(); }
   look(d, dt, l = 6) { this.yaw += angDiff(this.yaw, Math.atan2(d.x, d.z)) * (1 - Math.exp(-l * dt)); }
@@ -26,11 +28,11 @@ class Enemy {
   strike(p, r, dmg, up = 2.6) { const q = G.player; if (Math.hypot(q.pos.x - p.x, q.pos.z - p.z) < r + .5 && q.pos.y - p.y < up && q.pos.y - p.y > -3) return q.hurt(dmg * this.power, p); return false; }
   update(dt) {
     this.born += dt; this.fl -= dt; this.showT = (this.showT || 0) - dt; this.dt0 += dt; if (this.dt0 > .5) { this.dt0 = 0; if (this.bleedT > 0) { this.bleedT -= .5; this.hit(3.5 * G.player.m.dmg, { dot: true }); FX.burst(this.center(), 5, 0xff5070, 4); } if (!this.dead && this.burnT > 0) { this.burnT -= .5; this.hit(4.5 * G.player.m.dmg, { dot: true }); FX.burst(this.center(), 8, 0xff8030, 4, { grav: -6 }); } if (this.dead) return; }
-    const netted = this.netT > 0 || this.collaT > 0; if (this.collaT > 0) this.collaT -= dt; if (this.netT > 0) { this.netT -= dt; this.netM.position.copy(this.center()); this.netM.scale.setScalar(this.radius * 1.35 + Math.sin(G.time * 30) * .04); this.netM.rotation.y += dt; if (this.netT <= 0) this.netM.visible = false; }
-    if (this.held) { this.rig.root.rotation.z = Math.sin(G.time * 25) * .15; } else if (this.thrown > 0) {
+    const bloccato = this.bloccoT > 0; if (bloccato) this.bloccoT -= dt;
+    if (this.thrown > 0) {
       this.thrown -= dt; const v = this.vel.clone(); World.move(this, dt); this.rig.root.rotation.x += dt * 14; FX.glow.emit(this.center(), V(), .35, .6, this.color); const o = G.enemies.find(e => e !== this && !e.dead && e.center().distanceTo(this.center()) < e.radius + this.radius); if (o || this.hitN || (this.ground && v.y < 1) || this.thrown <= 0) { this.thrown = 0; this.rig.root.rotation.x = 0; const c = this.center(); FX.hit(c, 0xffc080, true); FX.ground(this.pos, 1, 0xffc080, .4, 4); G.shake(.6); G.stop(.08); Snd.play('heavy'); for (const e of [...G.enemies]) if (!e.dead && (e === this || e.center().distanceTo(c) < 3.8 + e.radius)) G.player.deal(e, e === this ? 38 : 46, { heavy: true, knock: 10, from: c }); if (!this.dead) this.vel.multiplyScalar(-.15); }
     } else {
-      this.rig.root.rotation.z = 0; const stop = netted || this.stT > 0; this.stT -= dt; if (this.born > .5 && G.player.hp > 0) { if (!stop || (this.boss && this.stT <= 0)) this.ai(netted ? dt * .35 : dt); else { this.vel.x = damp(this.vel.x, 0, 5, dt); this.vel.z = damp(this.vel.z, 0, 5, dt); if (this.fly) this.vel.y = damp(this.vel.y, netted && !this.boss ? -6 : 0, 5, dt); } }
+      this.rig.root.rotation.z = 0; const stop = bloccato || this.stT > 0; this.stT -= dt; if (this.born > .5 && G.player.hp > 0) { if (!stop || (this.boss && this.stT <= 0)) this.ai(bloccato ? dt * .35 : dt); else { this.vel.x = damp(this.vel.x, 0, 5, dt); this.vel.z = damp(this.vel.z, 0, 5, dt); if (this.fly) this.vel.y = damp(this.vel.y, bloccato && !this.boss ? -6 : 0, 5, dt); } }
       if (!this.fly) this.vel.y -= this.grav * dt; if (this.ghost) this.pos.addScaledVector(this.vel, dt); else World.move(this, dt);
     }
     this.speed = Math.hypot(this.vel.x, this.vel.z); this.rig.root.position.copy(this.pos); this.rig.root.rotation.y = this.yaw; this.rig.root.scale.setScalar(smooth(0, .5, this.born) * (this.size || 1)); this.rig.flash(this.fl > 0 ? .85 : this.glowT > 0 ? .45 : 0, this.fl > 0 ? 0xffffff : 0xff6030); this.glowT = (this.glowT || 0) - dt; this.anim(dt);

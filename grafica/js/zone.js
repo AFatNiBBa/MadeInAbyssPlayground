@@ -79,7 +79,7 @@ const ZONE = {
     // luogo, nebbia e mappa
     const n = this.nome(P.pos.x, P.pos.z); if (n !== this.qui) { this.tq = (this.tq || 0) + dt; if (this.tq > .6) { this.tq = 0; this.qui = n; const e = document.getElementById('luogo'); if (e) { e.textContent = n; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); } } } else this.tq = 0;
     // le creature troppo lontane, o bloccate dietro una parete senza avvicinarsi, riemergono in vista del giocatore
-    for (const e of G.enemies) if (!e.boss && !e.dead && !e.held && !(e.thrown > 0)) {
+    for (const e of G.enemies) if (!e.boss && !e.dead && !(e.thrown > 0)) {
       const d = Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z); if (d < (e.fly ? 24 : 9) || !(d > e.dmin - 1.5)) { e.dmin = d; e.ferma = 0; continue; } e.ferma = (e.ferma || 0) + dt * (d > 68 ? 2 : 1); if (e.ferma < 7) continue;
       const c = P.center(), p = Game.posto(); for (let i = 0; i < 40; i++) { const a = rand(TAU), r = rand(9, 20), q = V(P.pos.x + Math.cos(a) * r, 0, P.pos.z + Math.sin(a) * r); if (Math.hypot(q.x, q.z) > World.R - 5 || World.box({ pos: q, hw: 1.7, h: 3 })) continue; const v = q.clone().setY(1.5).sub(c), L = v.length(), w = World.ray(c, v.normalize(), L); if (!w || w.block < 0) { p.copy(q); break; } }
       e.pos.x = p.x; e.pos.z = p.z; if (!e.fly) e.pos.y = 0; e.vel.set(0, 0, 0); e.ferma = 0; e.dmin = 1e9; e.st = 'idle'; e.t = 1; e.born = 0; FX.puff(e.pos, 14, 0xb8e8e0, 6, 1.4); }

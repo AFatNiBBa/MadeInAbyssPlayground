@@ -1,11 +1,13 @@
-"""Blender 4.5 in background, dalla radice del progetto."""
-import bpy as b, json, pathlib, base64, struct, math
+"""Posa accucciata di Faputa, dal fotogramma 57 dell'animazione originale (personaggi/faputa/posa.js)."""
+import sys,pathlib
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
+import bpy as b, json, struct, math
 from mathutils import Matrix
-folder=pathlib.Path(__file__).parent
-b.ops.wm.open_mainfile(filepath=str(pathlib.Path.home()/'Downloads/models/faputa-made-in-abyss-animatable.blend'),use_scripts=False)
+from comune import USCITA,apri,leggi_modello,scrivi
+apri('faputa')
 b.context.scene.frame_set(57)
 a=next(o for o in b.context.scene.objects if o.type=='ARMATURE')
-raw=base64.b64decode(json.loads((folder/'sciro.js').read_text().split('=',1)[1][:-1])[1])
+raw=leggi_modello('faputa')[1]
 g=json.loads(raw[20:20+struct.unpack_from('<I',raw,12)[0]])
 nodes=g['nodes']
 parents={nodes[c]['name']:n['name'] for n in nodes for c in n.get('children',[])}
@@ -84,4 +86,4 @@ for s in 'LR':
   drop=m.translation.y-min(y for name,y in points if name in group)
   data['feet'][n]=[values(m)[3:7],round(drop,6)]
 print('D feet',[(k,v[1]) for k,v in data['feet'].items()])
-(folder/'posa.js').write_text('window.abisso.posa='+json.dumps(data,separators=(',',':'))+';')
+scrivi(USCITA/'faputa/posa.js','window.POSA_FAPUTA='+json.dumps(data,separators=(',',':'))+';')

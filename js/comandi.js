@@ -1,7 +1,8 @@
 // Comandi: tastiera, mouse e controller, tutti personalizzabili dal pannello Comandi
 const AZIONI = [ // [azione, etichetta, tasto, pulsante del controller]
   ['su', 'Avanti', 'KeyW'], ['giu', 'Indietro', 'KeyS'], ['sx', 'Sinistra', 'KeyA'], ['dx', 'Destra', 'KeyD'], ['jump', 'Salta', 'Space', 0], ['dash', 'Schiva / corri', 'ShiftLeft', 1], ['light', 'Attacco leggero', 'm0', 2], ['heavy', 'Attacco pesante', 'm2', 3],
-  ['e', 'Mossa 1', 'KeyE', 5], ['q', 'Mossa 2', 'KeyQ', 4], ['r', 'Mossa 3', 'KeyR', 6], ['c', 'Mossa 4', 'KeyC', 12], ['v', 'Mossa 5', 'KeyV', 15], ['f', 'Mossa speciale', 'KeyF', 7], ['lock', 'Aggancia la mira', 'Tab', 11], ['mappa', 'Mappa (Esplora)', 'KeyM', 8], ['pausa', 'Pausa', 'KeyP', 9]
+  ['e', 'Mossa 1', 'KeyE', 5], ['q', 'Mossa 2', 'KeyQ', 4], ['r', 'Mossa 3', 'KeyR', 6], ['c', 'Mossa 4', 'KeyC', 12], ['v', 'Mossa 5', 'KeyV', 15], ['f', 'Mossa speciale', 'KeyF', 7], ['lock', 'Aggancia la mira', 'Tab', 11], ['mappa', 'Mappa (Esplora)', 'KeyM', 8], ['pausa', 'Pausa', 'KeyP', 9],
+  ['ritrai', 'Reg · Accorcia cavo', 'KeyZ'], ['estendi', 'Reg · Allunga cavo', 'KeyX'], ['orbita', 'Collega / scollega telecamera', 'KeyT', 10]
 ];
 const Input = {
   k: {}, edge: {}, I: {}, prev: {}, lock: false, tasti: {}, pad: {}, fissi: { ArrowUp: 'su', ArrowDown: 'giu', ArrowLeft: 'sx', ArrowRight: 'dx', ShiftRight: 'dash', m1: 'lock' }, // seconde scelte, valide finché il tasto non serve ad altro
@@ -17,22 +18,22 @@ const Input = {
   testo(s) { return s.replace(/\{(\w+)\}/g, (_, a) => this.nome(a)); },
   dispositivo(p) { if (!!this.usePad === p) return; this.usePad = p; if (G.state === 'play') UI.skills(); },
   premi(c) { // c = codice del tasto o m0..m4
-    this.k[c] = true; const a = this.inv[c]; if (!a) return; if (a === 'lock') { if (G.state === 'play') Cam.toggleLock(); } else if (a === 'pausa') Game.pause(); else if (G.state === 'play') this.edge[a] = true; this.dispositivo(false);
+    this.k[c] = true; const a = this.inv[c]; if (!a) return; if (a === 'lock') { if (G.state === 'play') Vista.aggancia(); } else if (a === 'orbita') { if (G.state === 'play') Vista.commutaOrbita(); } else if (a === 'pausa') Game.pause(); else if (G.state === 'play') this.edge[a] = true; this.dispositivo(false);
   },
   init() {
     this.carica(); addEventListener('keydown', e => { if (Comandi.aperto) return; if (G.state === 'play' && (this.inv[e.code] || e.code === 'Tab') && !e.metaKey && !/^F\d/.test(e.code)) e.preventDefault(); if (e.repeat) return; if (e.code === 'Escape') Game.pause(); else this.premi(e.code); });
     addEventListener('keyup', e => this.k[e.code] = false); addEventListener('blur', () => { this.k = {}; if (G.state === 'play') Game.pause(true); });
     const cv = G.renderer.domElement; cv.addEventListener('mousedown', e => { if (G.state !== 'play') return; if (!document.pointerLockElement) this.grab(); if (e.button) e.preventDefault(); this.premi('m' + e.button); });
     addEventListener('mouseup', e => { this.k['m' + e.button] = false; if (e.button > 2 && G.state === 'play') e.preventDefault(); }); addEventListener('contextmenu', e => e.preventDefault());
-    addEventListener('mousemove', e => { if (G.state === 'play' && (document.pointerLockElement || this.k.m0 || this.k.m2)) Cam.turn(e.movementX * .0023 * Cfg.sens, e.movementY * .0023 * Cfg.sens); });
+    addEventListener('mousemove', e => { if (G.state === 'play' && (document.pointerLockElement || this.k.m0 || this.k.m2)) Vista.gira(e.movementX * .0023 * Cfg.sens, e.movementY * .0023 * Cfg.sens); });
     document.addEventListener('pointerlockchange', () => { const l = !!document.pointerLockElement; if (this.lock && !l && G.state === 'play') Game.pause(true); this.lock = l; }); Comandi.init();
   },
   grab() { try { const p = G.renderer.domElement.requestPointerLock(); p?.catch?.(() => { }); } catch { } },
   controller() { return [...(navigator.getGamepads?.() || [])].find(Boolean); },
   read(dt) {
     const I = this.I, H = {}; for (const [a] of AZIONI) H[a] = false; for (const c in this.k) if (this.k[c] && this.inv[c]) H[this.inv[c]] = true; I.mx = H.dx - H.sx; I.my = H.su - H.giu; const p = this.controller(); if (p) {
-      const dz = v => Math.abs(v) < .16 ? 0 : v; if (dz(p.axes[0]) || dz(p.axes[1])) { I.mx = p.axes[0]; I.my = -p.axes[1]; this.dispositivo(true); } Cam.turn(dz(p.axes[2]) * dt * 3.3 * Cfg.sens, dz(p.axes[3]) * dt * 2.3 * Cfg.sens);
-      for (const a in this.pad) { const d = !!p.buttons[this.pad[a]]?.pressed; if (d) H[a] = true; if (d && !this.prev[a]) { this.dispositivo(true); if (a === 'lock') Cam.toggleLock(); else if (a === 'pausa') Game.pause(); else if (a === 'mappa') { if (World.aperto) Esplora.carta(); } else this.edge[a] = true; } this.prev[a] = d; }
+      const dz = v => Math.abs(v) < .16 ? 0 : v; if (dz(p.axes[0]) || dz(p.axes[1])) { I.mx = p.axes[0]; I.my = -p.axes[1]; this.dispositivo(true); } Vista.gira(dz(p.axes[2]) * dt * 3.3 * Cfg.sens, dz(p.axes[3]) * dt * 2.3 * Cfg.sens);
+      for (const a in this.pad) { const d = !!p.buttons[this.pad[a]]?.pressed; if (d) H[a] = true; if (d && !this.prev[a]) { this.dispositivo(true); if (a === 'lock') Vista.aggancia(); else if (a === 'orbita') { if (G.state === 'play') Vista.commutaOrbita(); } else if (a === 'pausa') Game.pause(); else if (a === 'mappa') { if (World.aperto) Esplora.carta(); } else this.edge[a] = true; } this.prev[a] = d; }
     }
     for (const a of ['jump', 'dash', 'light', 'heavy', 'e', 'c', 'q', 'v', 'r', 'f']) { I[a] = H[a]; I['p' + a[0].toUpperCase() + a.slice(1)] = !!this.edge[a]; } this.edge = {}; return I;
   }
@@ -50,6 +51,6 @@ const Comandi = {
   prendi(c) { const { a, pad } = this.attesa, et = q => AZIONI.find(z => z[0] === q)[1]; this.attesa = null; const altra = Input.lega(a, c, pad); this.disegna(); Snd.play('ui'); const nome = pad ? Input.nomePad(c) : Input.nomeTasto(c); this.dico(altra ? `${nome} era di “${et(altra)}”: le due azioni si sono scambiate il tasto.` : `${et(a)}: ${nome}`); $('comandiL').querySelector(`[data-a="${a}"][data-p="${+!!pad}"]`)?.focus(); },
   disegna() {
     const P = CHARS[Game.sel].moves, mossa = a => P.find(m => m[2] === a)?.[1].replace(/ \(.*/, ''), b = $('comandiL'); b.innerHTML = '<div class="ct"><span></span><b>Tastiera e mouse</b><b>Controller</b></div>'; for (const [a, n, , p] of AZIONI) {
-      const r = document.createElement('div'), m = mossa(a), s = document.createElement('span'); r.className = 'cr'; s.textContent = n; if (m) { const i = document.createElement('i'); i.textContent = m; s.append(i); } r.append(s); for (const pad of [false, true]) { const q = document.createElement('button'), att = this.attesa?.a === a && !!this.attesa.pad === pad; q.dataset.a = a; q.dataset.p = +pad; if (pad && p === undefined) { q.disabled = true; q.textContent = 'Levetta sx'; } else { q.textContent = att ? 'Premi…' : pad ? Input.nomePad(Input.pad[a]) : Input.nomeTasto(Input.tasti[a]); q.setAttribute('aria-label', `${n}, ${q.textContent}. Cambia`); if (att) q.className = 'att'; q.onclick = () => this.chiede(a, pad); } r.append(q); } b.append(r); }
+      const r = document.createElement('div'), m = mossa(a), s = document.createElement('span'); r.className = 'cr'; s.textContent = n; if (m) { const i = document.createElement('i'); i.textContent = m; s.append(i); } r.append(s); for (const pad of [false, true]) { const q = document.createElement('button'), att = this.attesa?.a === a && !!this.attesa.pad === pad; q.dataset.a = a; q.dataset.p = +pad; if (pad && p === undefined) { q.disabled = true; q.textContent = ['su', 'giu', 'sx', 'dx'].includes(a) ? 'Levetta sx' : ''; } else { q.textContent = att ? 'Premi…' : pad ? Input.nomePad(Input.pad[a]) : Input.nomeTasto(Input.tasti[a]); q.setAttribute('aria-label', `${n}, ${q.textContent}. Cambia`); if (att) q.className = 'att'; q.onclick = () => this.chiede(a, pad); } r.append(q); } b.append(r); }
   }
 };

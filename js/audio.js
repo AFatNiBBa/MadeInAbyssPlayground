@@ -57,8 +57,6 @@ const Snd = {
       heal() { [523, 659, 880].forEach((f, i) => T(f, f, .3, { v: .1, d: i * .06, rev: 1 })); },
       net() { T(300, 1200, .2, { type: 'triangle', v: .25 }); for (let i = 0; i < 5; i++) T(700 + i * 200, 500, .08, { type: 'triangle', v: .1, d: i * .03 }); },
       canto() { const f = rand(1500, 2900), n = Math.floor(rand(2, 6)), g = rand(.8, 1.35); for (let i = 0; i < n; i++) T(f * (i % 2 ? g : 1), f * (i % 2 ? 1 : g), .07, { v: .025, d: i * .1, rev: 1 }); },
-      sputo() { N(500 * r, 1500, .18, { q: 3, v: .4 }); T(260 * r, 90, .2, { type: 'triangle', v: .25 }); },
-      colla() { N(900 * r, 160, .28, { q: 2, v: .5 }); for (let i = 0; i < 6; i++) T(rand(140, 420), rand(60, 120), .07, { v: .16, d: i * .045 }); },
       shot() { T(900 * r, 160, .08, { type: 'square', v: .14 }); N(3000, 700, .06, { v: .25 }); },
       zap() { for (let i = 0; i < 5; i++) N(rand(2000, 6000), 800, .05, { v: .5, d: i * .035, q: 4 }); T(70, 40, .3, { type: 'sawtooth', v: .3, rev: 1 }); },
       charge() { T(120, 900, .8, { type: 'sine', v: .14, a: .3 }); },
@@ -90,7 +88,6 @@ const Snd = {
       else { osc(60, 'triangle', .4); }
       const s = c.createBufferSource(), f = c.createBiquadFilter(), h = c.createGain(); s.buffer = this.noiseBuf; s.loop = true;
       f.type = 'bandpass'; f.frequency.value = n === 'beam' ? 700 : n === 'laser' ? 4500 : 900; h.gain.value = .5; s.connect(f); f.connect(h); h.connect(g); s.start(); nodes.push(s);
-      if (n === 'spin') { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 3; lg.gain.value = 600; l.connect(lg); lg.connect(f.frequency); l.start(); nodes.push(l); }
       this.loops[n] = { g, nodes };
     } else if (!on && this.loops[n]) {
       const L = this.loops[n]; delete this.loops[n]; L.g.gain.cancelScheduledValues(t); L.g.gain.setTargetAtTime(.0001, t, .06); L.nodes.forEach(o => o.stop(t + .4));

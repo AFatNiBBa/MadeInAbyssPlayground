@@ -1,5 +1,7 @@
 # Abisso · passaggio a Opus
 
+> **Completato il 26 dicembre 2026.** Il gioco principale è `index.html`; la prova e il generatore citati qui sotto sono nel tag git `prova-abisso`. La struttura attuale è descritta in `CLAUDE.md`. Resta rinviato il punto 6.
+
 Porta in bella copia le modifiche di Made in Abyss nella versione principale. Usa come riferimento giocabile `prova_abisso.html`. I punti 1–5 sono stati provati e approvati dall’utente. **Il punto 6, modalità fantasma di Faputa, è rinviato.** Non implementarlo ora. Fai un backup tra le modifiche come richiesto dall’utente.
 
 ## Stato verificato prima del passaggio
