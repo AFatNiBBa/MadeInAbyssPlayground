@@ -137,7 +137,8 @@ function membranaCaress(){
   const a=g.attributes.position;
   a.setUsage(T.DynamicDrawUsage);
   const mat=new T.ShaderMaterial({
-    side:T.DoubleSide,transparent:true,depthWrite:false,
+    // Le pieghe vicine occultano quelle posteriori. I fori vengono scartati nello shader.
+    side:T.DoubleSide,transparent:true,depthTest:true,depthWrite:true,
     uniforms:{opacita:{value:1}},
     vertexShader:`
       varying vec2 st;
@@ -181,7 +182,6 @@ function membranaCaress(){
   });
   const mesh=new T.Mesh(g,mat);
   mesh.frustumCulled=false;
-  mesh.renderOrder=2;
   mesh.stendi=(r,mano,k)=>{
     const n=r.normale, x=V().crossVectors(Math.abs(n.y)>.96?V(0,0,1):UP,n).normalize();
     const y=V().crossVectors(n,x),v=V();
@@ -308,7 +308,6 @@ function preparaFarCaress(bones){
   // Campiona la zona continua della rete vicino alla bocca, senza fori.
   const uvFilo=filo.geometry.attributes.uv;
   for(let i=0;i<uvFilo.count;i++)uvFilo.setY(i,1);
-  filo.renderOrder=2;
   gruppo.add(filo,rete);
   // La manica segue l'avambraccio. Il polso rimane libero di piegarsi.
   gomito.add(ugello);

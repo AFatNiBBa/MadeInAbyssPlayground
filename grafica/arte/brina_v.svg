@@ -1,0 +1,23 @@
+<!-- Viso di Brina, disegnato a mano. In pixel: 2400 = 1 unità, centro (512,512) = (x 0, y 1.66). Dopo una modifica: node grafica/viso.js, poi prepara.py -- brina_v e impacchetta.js -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<clipPath id="c"><path id="b" d="M-122,30 C-126,-62 -78,-122 6,-124 C92,-124 142,-70 138,10 C134,86 84,130 8,130 C-68,130 -118,92 -122,30Z"/></clipPath>
+<g id="occhio">
+<use xlink:href="#b" fill="#fbf3e6"/>
+<g clip-path="url(#c)"><path d="M-160,-140 H170 V0 C120,-74 60,-84 2,-84 C-60,-84 -112,-62 -160,14Z" fill="#cdb9ac"/>
+<ellipse cx="-6" cy="12" rx="90" ry="112" fill="#3a1c0c"/><ellipse cx="-6" cy="12" rx="80" ry="102" fill="#c9711a"/><path d="M-86,12 A80,102 0 0 1 74,12 C50,-30 -62,-30 -86,12Z" fill="#6e3410"/><path d="M-72,56 C-50,98 38,98 60,56 C44,124 -56,124 -72,56Z" fill="#ffc648"/>
+<ellipse cx="-6" cy="14" rx="36" ry="48" fill="#2a1208"/>
+<ellipse cx="-44" cy="-36" rx="28" ry="33" fill="#fff"/><circle cx="34" cy="62" r="14" fill="#fff"/><circle cx="-2" cy="-62" r="8" fill="#ffe9c0"/></g>
+<path d="M-140,50 C-152,-70 -86,-150 8,-153 C96,-153 150,-104 164,-58 L200,-84 L176,-34 L208,-38 L168,2 L180,16 L144,28 C144,-52 98,-104 6,-107 C-70,-107 -114,-58 -122,18 Z" fill="#26130c"/>
+<path d="M144,24 C140,92 88,138 22,138 C68,128 122,96 132,22Z" fill="#26130c"/><path d="M-116,60 C-98,112 -52,137 22,138" stroke="#7a4122" stroke-width="5" fill="none" stroke-linecap="round"/>
+<path d="M-104,-166 C-54,-200 72,-208 132,-154 C70,-188 -46,-188 -104,-166Z" fill="#8a4a26"/>
+<path d="M-104,-226 C-50,-286 74,-292 138,-226 C70,-258 -40,-256 -104,-226Z" fill="#1f7a68"/>
+</g></defs>
+<rect width="1024" height="1024" fill="#c98a5c"/>
+<path d="M0,0 H1024 V300 L900,262 C840,330 780,330 744,262 C700,326 640,326 600,262 C560,330 480,330 440,262 C400,326 330,326 290,262 C240,330 170,330 124,262 L0,300Z" fill="#9c5f3c" opacity=".5"/>
+<g fill="#e0603c" opacity=".38"><ellipse cx="292" cy="650" rx="74" ry="36"/><ellipse cx="732" cy="650" rx="74" ry="36"/></g>
+<g stroke="#b04a2c" stroke-width="5" stroke-linecap="round" opacity=".7"><path d="M276,640 L264,664"/><path d="M300,640 L288,664"/><path d="M324,640 L312,664"/><path d="M712,640 L700,664"/><path d="M736,640 L724,664"/><path d="M760,640 L748,664"/></g>
+<use xlink:href="#occhio" transform="translate(713,500) scale(.86)"/><use xlink:href="#occhio" transform="translate(311,500) scale(-.86,.86)"/>
+<path d="M512,646 L521,664 L504,665Z" fill="#a0603a"/><path d="M503,667 Q511,672 520,667" stroke="#6a3216" stroke-width="5" fill="none" stroke-linecap="round"/>
+<path d="M466,744 Q512,786 558,744" stroke="#4a1f10" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M458,738 L468,750" stroke="#4a1f10" stroke-width="6" stroke-linecap="round"/><path d="M566,738 L556,750" stroke="#4a1f10" stroke-width="6" stroke-linecap="round"/><path d="M494,796 Q512,802 530,796" stroke="#a0603a" stroke-width="6" fill="none" stroke-linecap="round"/>
+</svg>
