@@ -13,7 +13,7 @@ const credits = '<section id="crediti3d" aria-label="Crediti dei modelli 3D">' +
     <a href="https://creativecommons.org/licenses/${license}/4.0/" target="_blank" rel="noopener noreferrer">CC ${license.toUpperCase()}</a>
   </div>`).join('') + '</section>';
 const peaceful = `<div class="opzioni-prova">
-  <label class="prova-libera"><input type="checkbox" id="senzaNemici"> Senza nemici</label>
+  <label class="prova-libera"><input type="checkbox" id="senzaNemici"> Allenamento con manichini</label>
   <label class="prova-libera"><input type="checkbox" id="senzaRicarica"> Ricarica istantanea <small>Energia sempre piena</small></label>
 </div>`;
 const style = `#menu{justify-content:safe center}
@@ -33,8 +33,9 @@ const test = index.replace('<h1>Sottomarea</h1>', '<h1>Abisso</h1>')
   .replace('<div id="cards"></div>',match=>match+credits)
   .replace('<title>Sottomarea','<title>Prova Abisso')
   .replace('for(const f of [\'js/util\'', "window.abisso={};for(const f of ['js/util'")
-  .replace("'grafica/js/selva']", "'grafica/js/selva','test_abisso/brina','test_abisso/ottone','test_abisso/sciro','test_abisso/posa','test_abisso/cast']")
+  .replace("'grafica/js/selva']", "'grafica/js/selva','test_abisso/brina','test_abisso/ottone','test_abisso/sciro','test_abisso/posa','test_abisso/inceneritore','test_abisso/sovraccarico','test_abisso/allenamento','test_abisso/cast']")
   .replace('await caricaArte();init();','await caricaArte();await avviaAbisso();init();');
 if (![peaceful,credits,style,'window.abisso={}',"test_abisso/cast",'await avviaAbisso()'].every(s=>test.includes(s))) throw Error('Struttura della pagina di prova cambiata');
 fs.writeFileSync(join(root,'prova_abisso.html'),test);
+
 

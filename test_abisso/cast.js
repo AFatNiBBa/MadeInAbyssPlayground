@@ -6,6 +6,7 @@ function configuraProvaLibera() {
   instant.onchange = () => store.set('abisso_senzaRicarica', instant.checked);
   const updatePlayer = Player.prototype.update;
   Player.prototype.update = function(...args) {
+    if(box.checked && G.state==='play' && this===G.player)allenaReg(this,args[0]);
     const result = updatePlayer.apply(this,args);
     if (instant.checked) {
       // Conserva la cadenza dei singoli proiettili, indipendente dagli FPS.
@@ -29,7 +30,7 @@ function configuraProvaLibera() {
     hud.apply(this,args);
     if (box.checked && !World.aperto) {
       $('wave').textContent = 'Prova libera';
-      $('left').textContent = 'Senza nemici';
+      $('left').textContent = 'Manichini';
     }
   };
   // entra() azzera il tempo di riattivazione delle tane a ogni partita.
@@ -150,21 +151,22 @@ async function avviaAbisso() {
   configuraOrbita();
   configuraZoom();
   configuraProvaLibera();
+  installaInceneritore();
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const { clone } = await import('three/addons/utils/SkeletonUtils.js');
   const T = THREE, Q = () => new T.Quaternion();
   const cast = {
     brina: ['Reg', 'Cyborg · braccia estensibili', 1.94,
-      'Agganciati alle pareti o trascina i nemici. L’Inceneritore consuma tutta l’energia rimasta.',
-      'Tieni {heavy} per lasciare il braccio disteso. Usa {jump} per staccarti dal muro.',
-      ['Pugni meccanici','Pugno telescopico','Presa e oscillazione','Richiamo del braccio','Afferra / lascia','Lancio','Rotazione a due braccia','Inceneritore']],
+      'In sovraccarico avanzi a balzi. Tieni premuto l’attacco leggero per allargare i cavi. Salta verso una parete per aggrapparti.',
+      'Tieni {heavy} per lasciare il braccio disteso. Usa {jump} per staccarti dal muro. Con ricarica istantanea tieni {f} per prolungare il raggio.',
+      ['Pugni meccanici','Pugno telescopico','Presa e oscillazione','Richiamo del braccio','Afferra / lascia','Lancio','Sovraccarico (attiva / disattiva)','Inceneritore']],
     ottone: ['Bondrewd', 'Fischietto bianco · reliquie', 2.45,
       'Combina il colpo di coda con le armi degli avambracci. Sparagmos concentra il danno in un raggio continuo.',
       'Attiva {r} per trasformare i pugni in fendenti. Tieni {f} per mantenere il raggio.',
       ['Pugni / fendenti','Spazzata di coda','Cattura','Raffica di reliquie','Lame degli avambracci','Sparagmos']],
     sciro: ['Faputa', 'Principessa degli Hollow · assalto', 1.87,
       'Attacca con quattro braccia e rigenerati divorando i nemici. Il grido colpisce chi ti circonda.',
-      'Tieni {c} per abbassarti anche da ferma. Tieni {dash} per correre su pareti e soffitti. Con {q} balzi nella direzione dello sguardo.',
+      'Faputa si abbassa prima di muoversi. Tieni {c} per restare bassa da ferma, {dash} per correre su pareti e soffitti. Con {q} balzi nella direzione dello sguardo.',
       ['Raffica a quattro braccia','Artigli','Morso rigenerante','Balzo','Grido di Faputa']]
   };
   delete CHARS.scheggia;
@@ -284,6 +286,7 @@ async function avviaAbisso() {
       links.unshift({bone:spine,source:j.torso,offset:torsoRest},
                     {bone:head,source:j.head,offset:headRest});
       const reset = id==='brina' && bracciaReg(rig,bones,fit.scale);
+      const ombra = id==='brina' && aspettoReg(model,bones,base,pivot,rig);
       const cannon = id==='brina' && cannoneReg(bones);
       rig.retarget = (player,dt) => {
         if (reset) reset();
@@ -303,6 +306,7 @@ async function avviaAbisso() {
         }
         if (lord) coat(player,stride,dt);
         if (crawl) crawl(player,pivot,dt);
+        if (ombra) ombra(player,dt);
         if (cannon) cannon(player,dt);
       };
       return rig;
@@ -311,6 +315,12 @@ async function avviaAbisso() {
   // Gli oggetti di mira restano riferimenti logici per la fisica di Brina.
   anchorMesh = () => {};
   Chain = CavoReg;
+  installaLegatura(Player.prototype);
+  const dispose = Player.prototype.dispose;
+  Player.prototype.dispose = function(){
+    this.rig.liberaOmbra?.();
+    return dispose.call(this);
+  };
   const draw = Player.prototype.drawHook;
   Player.prototype.drawHook = function(dt) {
     draw.call(this,dt);
@@ -345,19 +355,29 @@ async function avviaAbisso() {
     G.dark=k;
     if(!this.ground && this.mode==='norm')this.vel.y=Math.max(this.vel.y,-2);
   };
+  const update = pp.update;
+  pp.update = function(dt,input) {
+    if(this.id==='brina')input=comandiReg(this,input,dt);
+    if(this.id==='sciro')input=partenzaFaputa(this,input);
+    return update.call(this,dt,input);
+  };
   pp.animate = function(...args) {
-    // Usa la posa a sei zampe senza attivare la velocità di corsa.
+    // Usa la posa a sei zampe senza attivare lo scatto o la scalata.
     const crouch = this.id==='sciro' && G.state==='play' && this.ground &&
-      this.mode==='norm' && this.hp>0 && Input.I.c;
+      this.mode==='norm' && this.hp>0 && (Input.I.c || this.primoPasso ||
+        args[2]>.1 || Math.hypot(this.vel.x,this.vel.z)>.22);
     const running=this.gallop;
     if(crouch)this.gallop=true;
     try { animate.apply(this,args); }
     finally { if(crouch)this.gallop=running; }
+    if(this.sovraccarico && this.hp>0) posaScarica(this);
     this.rig.retarget?.(this,args[0]);
   };
   pp.brina = function(dt,input,dir) {
     const firing = this.faro;
+    this.tieniFascio = !!input.f && $('senzaRicarica').checked;
     reg.call(this,dt,input,dir);
+    if(this.sovraccarico) aggiornaScarica(this,dt);
     if (!firing && this.faro) { this.en=0; this.cd.f=18*this.m.cd; }
   };
   pp.sciro = function(dt,input,dir) {
@@ -409,6 +429,25 @@ function preparaMantello(bones) {
         sign*.03*speed,sign*(.025+.055*Math.abs(step)));
     }
   };
+}
+
+function partenzaFaputa(p,input) {
+  // Attendi che la posa sia quasi completa, indipendentemente dagli FPS.
+  // Salti, scatti e balzi conservano direzione e risposta immediata.
+  if(G.state!=='play' || !p.ground || p.mode!=='norm' || p.hp<=0 ||
+     p.dashT>0 || p.leaping || input.pDash || input.pJump || input.pQ) {
+    p.primoPasso=null;
+    return input;
+  }
+  const move=Math.hypot(input.mx,input.my)>.1;
+  if((p.Z?.q||0)<.82 && (move || p.primoPasso)){
+    if(move)p.primoPasso={mx:input.mx,my:input.my};
+    return {...input,mx:0,my:0};
+  }
+  // Anche un tocco breve deve produrre un passo.
+  const first=p.primoPasso;
+  p.primoPasso=null;
+  return first && !move ? {...input,...first} : input;
 }
 
 function preparaAppoggi(rig,model,bones) {
@@ -573,6 +612,23 @@ function bracciaReg(rig,bones,scale) {
     for(const {s,f,home,axis:local,reach,socket} of parts){
       socket.visible=false;
       const cable=p.chains[s];
+      const inAttacco=(p.hook && p.tiro===s) || p.corda?.arm===s;
+      const presa=presaReg(p,s);
+      if(p.hp>0 && (presa || (p.sovraccarico && !p.faro && !inAttacco))){
+        f.parent.localToWorld(start.copy(home));
+        const path=presa?avvolgiReg(presa,start,reach,cable.n,dir):spiraleReg(p,s,start,cable.n);
+        end.copy(path[cable.n]);
+        if(!presa)dir.subVectors(end,path[cable.n-1]).normalize();
+        f.getWorldQuaternion(world);
+        axis.copy(local).applyQuaternion(world);
+        f.parent.getWorldQuaternion(parent);
+        f.quaternion.setFromUnitVectors(axis,dir).multiply(world).premultiply(parent.invert());
+        f.parent.worldToLocal(f.position.copy(end));
+        socket.visible=true;
+        f.updateMatrixWorld(true);
+        cable.draw(start,end,(p.sovraccarico?.064:.054)*scale,path,!!p.sovraccarico);
+        continue;
+      }
       const target=p.spinning ? p.spinM[s==='L'?1:0].position :
         p.corda?.arm===s ? p.corda.pos : p.tiro===s ? p.hook?.pos : null;
       if(!target){cable.hide();continue;}
@@ -590,6 +646,7 @@ function bracciaReg(rig,bones,scale) {
       socket.visible=true;
       f.updateMatrixWorld(true);
       cable.draw(start,socket.getWorldPosition(end),.054*scale);
+      if(p.sovraccarico)aloneReg(cable,true);
     }
   };
   return ()=>{for(const {f,home,socket} of parts){f.position.copy(home);socket.visible=false;}};
@@ -621,7 +678,7 @@ function tramaAcciaio(){
 // Tubo continuo, con sezione circolare e flessione variabile durante il recupero.
 class CavoReg {
   constructor(){
-    const T=THREE, n=48, sides=16, geo=this.geo=new T.BufferGeometry(), idx=[];
+    const T=THREE, n=96, sides=16, geo=this.geo=new T.BufferGeometry(), idx=[];
     this.n=n; this.sides=sides; this.sag=0;
     const stride=sides+1;
     const uv=new T.BufferAttribute(new Float32Array((n+1)*stride*2),2);
@@ -642,7 +699,8 @@ class CavoReg {
     G.scene.add(this.m);
   }
   set(a,b,sag=0){this.sag=sag;}
-  draw(a,b,r){
+  draw(a,b,r,path,ombra=false){
+    if(ombra || this.alone) aloneReg(this,ombra);
     const d=b.clone().sub(a),len=d.length();
     this.tex.repeat.y=len/(2*Math.PI*r);
     const sag=Math.min(this.sag,len*.1)*Math.min(1,Math.hypot(d.x,d.z)/len*3);
@@ -654,6 +712,12 @@ class CavoReg {
       const u=i/this.n;
       p.lerpVectors(a,b,u);p.y-=16*sag*u*u*(1-u)*(1-u);
       t.copy(d);t.y-=32*sag*u*(1-u)*(1-2*u);
+      if(path){
+        p.copy(path[i]);
+        t.subVectors(path[Math.min(i+1,this.n)],path[Math.max(0,i-1)]).normalize();
+        if(!i)x.crossVectors(t,Math.abs(t.y)>.95?V(1,0,0):UP).normalize();
+        else x.addScaledVector(t,-x.dot(t)).normalize();
+      }
       y.crossVectors(t,x).normalize();
       for(let j=0;j<=this.sides;j++){
         const angle=2*Math.PI*j/this.sides,k=i*(this.sides+1)+j;
@@ -666,7 +730,7 @@ class CavoReg {
     this.m.visible=true;
   }
   hide(){this.m.visible=false;this.sag=0;}
-  free(){this.m.removeFromParent();this.geo.dispose();this.m.material.dispose();this.tex.dispose();}
+  free(){this.alone?.material.dispose();this.m.removeFromParent();this.geo.dispose();this.m.material.dispose();this.tex.dispose();}
 }
 
 // L'asse della canna è -X nel sistema locale di hand.R. Il centro della

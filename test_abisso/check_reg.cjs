@@ -59,3 +59,133 @@ for(const dz of [-.3,-1.7]){
 console.log('OK: origine del fascio e rinculo con giunti simulati');
 
 
+{
+  const smooth=(a,b,x)=>clamp((x-a)/(b-a)),rand=(a,b)=>(a+b)/2;
+  const Snd={play(){}};
+  let arcs=0,smoke=0;
+  Object.assign(FX,{burst(){},bolt(){arcs++},puff(){smoke++}});
+  Object.assign(G,{shake(){},stop(){},slow(){},enemies:[]});
+  Vec.prototype.dot=function(v){return this.x*v.x+this.y*v.y+this.z*v.z};
+  World.blocks=[{on:true,p:V(0,0,6)}];
+  World.remove=i=>{const b=World.blocks[i];assert(b.on);b.on=false;return b};
+  eval(fs.readFileSync('test_abisso/inceneritore.js','utf8')+'\ninstallaInceneritore()');
+  const reg=Object.assign(new Player(),{vel:V(),inv:0,scorch(){},m:{beam:1},deal(e){e.hits++}});
+  for(const key of ['beamA','beamB']){
+    const b=reg[key]=beam();
+    b.quaternion={setFromUnitVectors(){}};
+    Object.assign(b.material,{userData:{},fragmentShader:'vec3(1.,.85,.75) (.66+.34*k)'});
+    Object.assign(b.material.uniforms,{len:{},kl:{},r1:{},c:{value:{setHex(){}}}});
+  }
+  const radius=t=>1.25+.085*t;
+  function launch(held){
+    reg.tieniFascio=held;
+    reg.faro={t:0,len:420,front:0,vel:1400,i:0,o:V(),d:V(0,0,1),hit:new Set()};
+    reg.faroVia(reg.faro.o,reg.faro.d,1.25,.085,1e9,radius);
+  }
+  function frames(n){
+    for(let i=0;i<n && reg.faro;i++){
+      reg.faro.t+=1/60;
+      reg.faroFascio(1/60,reg.faro,1.25,.085,1e9,420,.95,radius);
+    }
+  }
+  let dust=0;
+  THREE.Quaternion.prototype.setFromUnitVectors=function(){return this};
+  FX.arc=()=>{};
+  FX.dust={emit(p,v,life,size){assert(v.z>0 && size>0 && Number.isFinite(p.x));dust++}};
+  launch(true);frames(180);
+  assert(dust>0);
+  dust=0;frames(180);
+  assert(dust>0 && reg.faro.nuvole.length<24);
+  assert(Math.abs(reg.beamB.material.uniforms.r1.value/reg.beamA.material.uniforms.r1.value-.32)<1e-6);
+  assert(arcs>0 && smoke>0 && reg.beamA.visible);
+  G.enemies.push({center:()=>V(0,0,8),radius:.5,hits:0});
+  frames(120);assert.equal(G.enemies[0].hits,1);
+  reg.tieniFascio=false;frames(12);assert(!reg.faro && !reg.beamB.visible);
+  launch(false);frames(30);assert(reg.beamA.visible && reg.vel.z<0);
+  frames(30);assert(!reg.faro && !reg.beamA.visible);
+  console.log('OK: fascio continuo, cenere, archi, bersaglio tardivo, rilascio e colpo normale');
+}
+{
+  const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+  const smooth=(a,b,x)=>clamp((x-a)/(b-a)), Snd={play(){}};
+  UI.toast=()=>{};
+  Cam.yaw=0;Cam.dir.set(0,0,1);
+  Vec.prototype.applyMatrix4=function(){return this};
+  const damp=(a,b,k,dt)=>b+(a-b)*Math.exp(-k*dt);
+  const {comandiReg,spiraleReg,aggiornaScarica}=eval('"use strict";\n'+fs.readFileSync('test_abisso/sovraccarico.js','utf8')+
+    '\n;({comandiReg,spiraleReg,aggiornaScarica})');
+  const reg={hp:1,release(){},hookM:{},cordaM:{},mode:'norm',pos:V(),vel:V(),ground:true,
+    def:{speed:11},m:{spd:1},rig:{root:{}},center:()=>V(0,1,0),tiene:()=>true,
+    appendi(n){this.wn=n;this.mode='hang'},area(){},arcoReg:1};
+  const cmd=keys=>comandiReg(reg,{mx:0,my:0,...keys},1/60);
+  assert(!cmd({pR:true,r:true}).r && reg.sovraccarico);
+  cmd({my:1,r:true});assert(reg.vel.y>0 && reg.vel.z>0 && reg.sovraccarico);
+  reg.arcoReg=reg.impulsoReg=2;
+  reg.ground=false;
+  let estensione=0;
+  for(let f=0;f<60 && !reg.ground;f++){
+    const i=cmd({});
+    reg.vel.y-=(i.jump?26:38)/60;
+    reg.pos.addScaledVector(reg.vel,1/60);
+    reg.ground=reg.pos.y<=0;
+    aggiornaScarica(reg,1/60);
+    estensione=Math.max(estensione,reg.disteso);
+  }
+  assert(reg.ground && reg.pos.z>17 && reg.pos.z<19);
+  assert.equal(estensione,1);assert.equal(reg.disteso,0);
+  assert.equal(reg.vel.z,0);
+  console.log('Balzo a 60 Hz:',reg.pos.z.toFixed(2));
+  World.ray=()=>({normal:V(0,0,-1),dist:12});
+  assert(!cmd({pJump:true}).pJump && reg.balzoReg.aggancio);
+  reg.hitN=V(0,0,-1);reg.arcoReg=1;
+  aggiornaScarica(reg,1/60);assert.equal(reg.mode,'hang');
+  reg.orbitaReg=2;reg.inclinazioneReg=0;
+  assert(spiraleReg(reg,'L',V(),96).at(-1).length()<2);
+  for(let n=0;n<30;n++)cmd({light:true});
+  const mosse=cmd({light:true,pE:true,pC:true,pQ:true});
+  assert(mosse.pE && mosse.pC && mosse.pQ);
+  for(const s of ['L','R']){
+    const path=spiraleReg(reg,s,V(0,1,0),96);
+    assert(path.every(v=>Number.isFinite(v.length()) && v.y>0));
+    assert(path.at(-1).length()>4);
+  }
+  World.ray=()=>null;
+  reg.hitN=null;
+  const punch=cmd({pJump:true,pHeavy:true,heavy:true});
+  assert(punch.pHeavy && punch.heavy && !punch.pJump);
+  assert(reg.mode==='norm' && reg.vel.z< -34 && reg.vel.y>17);
+  for(let n=0;n<20;n++){cmd({});aggiornaScarica(reg,1/60);}
+  const giro=spiraleReg(reg,'L',V(),96);
+  assert(reg.disteso===1 && giro.some(v=>v.y<0) && giro.some(v=>v.y>1.5));
+  assert(giro.every(v=>v.length()<2.6));
+  reg.ground=true;
+  cmd({pJump:true});
+  assert(reg.vel.z>34 && reg.vel.y>17);
+  cmd({pR:true});assert(!reg.sovraccarico);
+  console.log('OK: R, balzo, slancio, aggancio, due spirali e disattivazione');
+}
+{
+  const Enemy=class{},smooth=(a,b,t)=>t;
+  const {installaLegatura,avvolgiReg,presaReg}=eval('"use strict";'+fs.readFileSync('test_abisso/allenamento.js','utf8')+'\n;({installaLegatura,avvolgiReg,presaReg})');
+  const pp={land(h){this.attivazioni++;if(h.kind==='pull'){this.held={e:h.e};h.st='back'}},drawHook(){},arrive(){this.mode='ride'}};
+  installaLegatura(pp);
+  for(const kind of ['pull','zip']){
+    const reg=Object.assign(Object.create(pp),{tiro:'R',attivazioni:0});
+    const c=V(0,1,6), h=reg.hook={kind,e:{center:()=>c.clone(),radius:.9}};
+    reg.land(h);
+    for(let i=0;i<15;i++)reg.drawHook(1/60);
+    assert.equal(reg.attivazioni,0);
+    for(let i=0;i<15;i++)reg.drawHook(1/60);
+    assert.equal(reg.attivazioni,1);
+    if(kind==='zip')reg.arrive(h);
+    reg.hook=null;
+    assert.equal(presaReg(reg,'R'),h);
+    assert(!presaReg(reg,'L'));
+    for(const z of [6,12,20]){
+      c.z=z;
+      const dir=V(),path=avvolgiReg(h,V(),.62,96,dir);
+      assert(path[96].clone().addScaledVector(dir,.62).sub(path[32]).length()<1e-6);
+    }
+  }
+  console.log('OK: avvolgimento Q/C e chiusura sul cavo con bersaglio mobile');
+}

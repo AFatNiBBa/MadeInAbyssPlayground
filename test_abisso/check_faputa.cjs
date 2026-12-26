@@ -33,3 +33,41 @@ for(const run of [0,.5,1]){
  console.log(run,min,max.map(v=>v.toFixed(3)));
 }
 
+
+// Verifica la transizione senza modificare i comandi usati dalla fisica.
+{
+ const G={state:'play'},Input={I:{}},pp={};
+ const start=eval('('+src.slice(src.indexOf('function partenzaFaputa'),src.indexOf('function preparaAppoggi')).trim()+')');
+ function animate(dt){
+   this.low=!!this.gallop;
+   this.Z.q+=(Number(this.low)-this.Z.q)*(1-Math.exp(-16*dt));
+ }
+ eval(src.slice(src.indexOf('  pp.animate ='),src.indexOf('  pp.brina =')));
+ const p={id:'sciro',mode:'norm',hp:100,vel:{x:0,z:0},ground:true,rig:{},gallop:false,Z:{q:0}};
+ const go=Object.freeze({mx:0,my:1}),stop={mx:0,my:0};
+ for(const fps of [30,60,144]){
+   p.Z.q=0;
+   let frames=0;
+   while(!start(p,go).my){
+     pp.animate.call(p,1/fps,null,0);
+     assert(p.low&&!p.gallop);
+     assert(++frames<fps);
+   }
+   assert(frames/fps>=.1 && frames/fps<.15);
+   pp.animate.call(p,1/fps,null,1);
+   assert(p.low);
+   pp.animate.call(p,1/fps,null,0);
+   assert(!p.low);
+ }
+ p.Z.q=0;
+ assert.equal(start(p,go).my,0);
+ p.Z.q=.9;
+ assert.equal(start(p,stop).my,1);
+ assert.equal(start(p,stop).my,0);
+ Input.I.c=true;pp.animate.call(p,.016,null,0);assert(p.low);
+ assert.equal(start(p,go),go);
+ p.Z.q=0;
+ for(const key of ['pJump','pDash','pQ'])assert.equal(start(p,{...go,[key]:true}).my,1);
+ p.id='brina';pp.animate.call(p,.016,null,1);assert(!p.low);
+ console.log('OK: partenza, arresto, C, tocco breve, salto, scatto e balzo');
+}
