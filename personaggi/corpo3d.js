@@ -51,7 +51,8 @@ class Corpo3D extends Rig {
     const { clone } = await import('three/addons/utils/SkeletonUtils.js');
     const [direzioni, dati] = MODELLI_3D[M.id];
     delete MODELLI_3D[M.id];
-    const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(atob(dati), c => c.charCodeAt(0)).buffer, '');
+    const glb = typeof dati === 'string' ? Uint8Array.from(atob(dati), c => c.charCodeAt(0)).buffer : dati; // già binario nella versione in un unico file
+    const { scene } = await new GLTFLoader().parseAsync(glb, '');
     const ossa = this.ossa(scene), punto = n => ossa.get(n).getWorldPosition(V());
     M.sistema?.(scene, ossa, punto);
     scene.updateMatrixWorld(true);
