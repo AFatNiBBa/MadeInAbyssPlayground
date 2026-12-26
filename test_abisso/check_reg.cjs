@@ -292,3 +292,21 @@ console.log('OK: origine del fascio e rinculo con giunti simulati');
   for(const s of ['L','R'])assert(mesh.position.y+appoggi[s].y-.028-1.3<=.7);
   console.log('OK: pugni L/R, interruzione e portata con masso asimmetrico');
 }
+{
+  const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
+  const sospendi=eval('"use strict";'+fs.readFileSync('test_abisso/cavo.js','utf8')+'\n;sospendiReg');
+  for(const dt of [1/30,1/60,1/120]){
+    const p={center:()=>V(0,15,0),hook:{min:1.8,len:14}};
+    const e={pos:V(),vel:V(),center(){return this.pos.clone().add(UP)},rig:{root:{position:V()}}};
+    function sim(seconds){
+      for(let t=0;t<seconds;t+=dt){
+        e.vel.y-=30*dt;e.pos.addScaledVector(e.vel,dt);
+        sospendi(p,e,dt);
+      }
+    }
+    p.hook.len=7;sim(1);assert(Math.abs(e.pos.y-7)<.001);
+    p.hook.len=1.8;sim(2);assert(Math.abs(e.pos.y-12.2)<.001);
+    p.hook.len=10;sim(1);assert(Math.abs(e.pos.y-4)<.001);
+  }
+  console.log('OK: sollevamento verticale, sospensione e discesa a 30/60/120 Hz');
+}

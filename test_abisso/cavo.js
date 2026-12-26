@@ -101,6 +101,11 @@ function tensioneReg(p,dt){
   const h=p.hook;
   if(!h?.legato || h.st!=='stuck' || h.e?.dead || dt<=0)return;
   const e=h.e, d=p.center().sub(p.hookPoint(h));
+  // Sulla parete il vincolo si risolve dopo la gravità del bersaglio.
+  if(e?.light && p.mode==='hang'){
+    e.stagger(.12);
+    return;
+  }
   // Trascina sul terreno anche durante il salto, senza sollevare la preda.
   const limite=e?.light?Math.max(h.min,Math.sqrt(Math.max(0,h.len*h.len-d.y*d.y))):h.len;
   if(e?.light)d.y=0;
@@ -259,6 +264,25 @@ function separaPresa(p,e,dt){
   if(verso<0)e.vel.addScaledVector(d,-verso);
 }
 
+function sospendiReg(p,e,dt){
+  if(dt<=0)return;
+  const h=p.hook, d=e.center().sub(p.center()), distanza=d.length();
+  if(distanza<.001)d.set(0,-1,0);
+  else d.multiplyScalar(1/distanza);
+  const errore=clamp(distanza,h.min,h.len)-distanza;
+  if(errore!==0){
+    // Usa le collisioni del mondo anche durante il richiamo rapido con Q.
+    const prova={pos:e.pos.clone(),hw:e.hw,h:e.h,fly:true,
+      vel:d.clone().multiplyScalar(clamp(errore/dt,-48,48))};
+    World.move(prova,dt);
+    e.rig.root.position.add(prova.pos.clone().sub(e.pos));
+    e.pos.copy(prova.pos);
+    if(prova.vel.y>0)e.ground=false;
+  }
+  const v=e.vel.dot(d);
+  if((distanza>=h.len && v>0) || (distanza<=h.min && v<0))e.vel.addScaledVector(d,-v);
+}
+
 function installaContattoReg(pp){
   // Il motore chiama release subito dopo aver accettato la schivata.
   const ready=pp.ready, release=pp.release;
@@ -285,7 +309,8 @@ function installaContattoReg(pp){
     update.call(this,dt);
     const p=G.player,h=p?.hook;
     if(this.dead || !h?.legato || h.st!=='stuck' || h.e!==this)return;
-    separaPresa(p,this,dt);
+    if(p.mode==='hang' && this.light)sospendiReg(p,this,dt);
+    else separaPresa(p,this,dt);
     h.pos.copy(this.center());
     p.rig.lancio?.(p);
   };
