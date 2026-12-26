@@ -171,6 +171,17 @@ console.log('OK: origine del fascio e rinculo con giunti simulati');
   const {installaLegatura,avvolgiReg,presaReg,inputCavo,tensioneReg}=eval('"use strict";'+fs.readFileSync('test_abisso/cavo.js','utf8')+fs.readFileSync('test_abisso/allenamento.js','utf8')+'\n;({installaLegatura,avvolgiReg,presaReg,inputCavo,tensioneReg})');
   const pp={land(h){this.attivazioni++;if(h.kind==='pull'){this.held={e:h.e};h.st='back'}},drawHook(){},arrive(){this.mode='ride'}};
   installaLegatura(pp);
+  for(const type of ['ground','block','none']){
+    const reg=Object.assign(Object.create(pp),{tiro:'R',attivazioni:0,center:()=>V(0,1,0),
+      hookPoint:h=>h.point,release(){this.hook.st='back'}});
+    const h=reg.hook={kind:'attach',type,point:V(0,0,6)};
+    reg.land(h);
+    if(type==='none'){assert(!h.legato);continue;}
+    assert(h.legato && h.st==='stuck' && h.len>6);
+    inputCavo(reg,{pE:true},1/60);
+    assert.equal(h.st,'back');
+  }
+  console.log('OK: E su terreno e blocchi, sgancio e tiro nel vuoto');
   for(const kind of ['pull','zip','attach']){
     const reg=Object.assign(Object.create(pp),{tiro:'R',attivazioni:0,hw:.55,ground:true,mode:'norm',deal(){},center:()=>V(0,1,0),hookPoint:h=>h.e.center()});
     const c=V(0,1,6), h=reg.hook={kind,e:{center:()=>c.clone(),radius:.9,light:true,vel:V(),stagger(){}}};

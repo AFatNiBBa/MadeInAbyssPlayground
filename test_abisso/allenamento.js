@@ -7,7 +7,7 @@ function installaLegatura(pp){
       if(this.held?.mesh)this.held.lancioAuto=.18;
       return;
     }
-    if(!h.e && h.kind==='attach' && h.type!=='none' && h.type!=='ground')return legaReg(this,h,false);
+    if(!h.e && h.kind==='attach' && h.type!=='none')return legaReg(this,h,false);
     if(!h.e || !['zip','pull','attach'].includes(h.kind))return land.call(this,h);
     h.st='stuck';
     h.giro=0;
