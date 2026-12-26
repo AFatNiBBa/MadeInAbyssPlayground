@@ -1,5 +1,5 @@
 // Cannone in sovraccarico: la superficie avanza dal palmo in ogni direzione.
-const RAGGIO_SFERA=24;
+const RAGGIO_SFERA=31.92;
 
 function faseSfera(t){
   const blu=smooth(.38,1.92,t);
@@ -80,7 +80,7 @@ function blocchiSfera(o){
 
 function avviaSfera(p,F){
   const o=F.o.clone();
-  const s=F.sfera={...guscioSfera(),o,pos:p.pos.clone(),tempo:0,eta:0,fx:0,
+  const s=F.sfera={...guscioSfera(),o,pos:p.pos.clone(),ground:p.ground,sal:p.sal||0,tempo:0,eta:0,fx:0,
     blocchi:blocchiSfera(o),indice:0,tieni:p.tieniFascio};
   s.shell.position.copy(o);
   s.shell.scale.setScalar(.18);
@@ -159,6 +159,10 @@ function aggiornaSfera(p,F,dt,cenere){
   s.tempo=Math.min(s.tempo+dt,s.tieni?2.25:3.32);
   const {r,blu,bianco,collasso}=faseSfera(s.tempo);
   p.pos.copy(s.pos);
+  // Distruggendo il pavimento, Esplora tenta di scendere un gradino
+  // e compensa alzando il modello. Conserva anche l'appoggio di partenza.
+  p.sal=s.sal;
+  p.ground=s.ground;
   p.vel.set(0,0,0);
   p.inv=Math.max(p.inv,.08);
   if(s.tempo>=3.32){

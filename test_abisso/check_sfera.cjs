@@ -16,20 +16,27 @@ const Esplora={NX:100,T:{},id(x,y,z){return y*10000+z*100+x}};
 const {faseSfera,blocchiSfera}=eval('"use strict";'+fs.readFileSync('test_abisso/sfera.js','utf8')+fs.readFileSync('test_abisso/inceneritore.js','utf8')+';installaInceneritore();({faseSfera,blocchiSfera})');
 assert.equal(faseSfera(0).blu,0);assert.equal(faseSfera(2.2).blu,1);
 assert.equal(faseSfera(2.8).bianco,1);assert.equal(faseSfera(3.32).r,0);
+assert.equal(faseSfera(2.25).r,31.92);
 for(const hz of [30,60,120])for(const held of [true,false]){
  const p=new Player(),F=p.faro={sovraccarico:true,o:V()};
  Object.assign(p,{pos:V(),vel:V(),tieniFascio:held,inv:0,beamA:{},beamB:{}});
- World.blocks=[3,18,30].map(x=>({on:true,p:V(x)}));
- G.enemies=[6,32].map(x=>({radius:1,center:()=>V(x),die(){this.dead=true}}));
+ p.ground=!held;
+ World.blocks=[3,18,30,34].map(x=>({on:true,p:V(x)}));
+ G.enemies=[6,34].map(x=>({radius:1,center:()=>V(x),die(){this.dead=true}}));
  G.shots=[{pos:V(4),mesh:{removeFromParent:noop}}];
  p.faroVia();
- const step=()=>p.faroFascio(1/hz,F);
+ const step=()=>{
+   p.pos.y=-2;p.sal=2;p.ground=false;
+   p.faroFascio(1/hz,F);
+   assert.equal(p.pos.y+p.sal,0);
+   assert.equal(p.ground,!held);
+ };
  for(let i=0;i<hz;i++)step();
  assert(!World.blocks[0].on && World.blocks[1].on && G.enemies[0].dead && !G.shots.length);
  for(let i=0;i<hz*4 && p.faro;i++)step();
  assert.equal(!!p.faro,held);
  if(held){assert.equal(F.sfera.tempo,2.25);p.tieniFascio=false;for(let i=0;i<2*hz && p.faro;i++)step()}
- assert(!p.faro && !World.blocks[1].on && World.blocks[2].on && !G.enemies[1].dead);
+ assert(!p.faro && !World.blocks[1].on && !World.blocks[2].on && World.blocks[3].on && !G.enemies[1].dead);
 }
 assert.equal(disposed,24);
 World.aperto=true;

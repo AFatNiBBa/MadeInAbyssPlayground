@@ -65,7 +65,7 @@ function configuraZoom() {
     play.scale = damp(play.scale,play.target,14,real);
     const sfera=G.player?.faro?.sfera;
     const apertura=sfera?smooth(0,1.9,sfera.tempo)*(1-smooth(2.94,3.32,sfera.tempo)):0;
-    play.extra=damp(play.extra||0,43*apertura,apertura?12:5,real);
+    play.extra=damp(play.extra||0,(RAGGIO_SFERA*2.1-base)*apertura,apertura?12:5,real);
     this.dist = base * Math.max(1,play.scale)+play.extra;
     update.call(this,dt,real);
     // Avvicina anche l'offset di spalla lungo il segmento già libero da ostacoli.
