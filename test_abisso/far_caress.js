@@ -199,7 +199,7 @@ function membranaCaress(){
         const ang=j/M*Math.PI*2;
         const irregolare=1+.088*Math.sin(5*ang+u*3)+.066*Math.cos(9*ang-u*4)+.04*Math.sin(15*ang);
         const dx=Math.cos(ang)*irregolare,dy=Math.sin(ang)*irregolare;
-        const raggiunto=.026+(largo-.026)*u**2.3;
+        const raggiunto=.011+(largo-.011)*u**2.3;
 
         v.lerpVectors(mano,bordo,u).addScaledVector(x,dx*raggiunto).addScaledVector(y,dy*raggiunto);
         if(!volo){
@@ -225,24 +225,28 @@ function preparaFarCaress(bones){
   const acciaio=new T.MeshStandardMaterial({color:0x544958,metalness:.74,roughness:.36});
   const nero=new T.MeshStandardMaterial({color:0x17121c,roughness:.64});
   const bordo=new T.MeshStandardMaterial({color:0xb19778,metalness:.65,roughness:.31});
-  function anello(z,base,fine,h,mat){
-    const pezzo=new T.Mesh(new T.CylinderGeometry(fine,base,h,16),mat);
-    pezzo.rotation.x=Math.PI/2;
-    pezzo.position.z=z;
-    ugello.add(pezzo);
+  // Guida piatta sotto il palmo, con nervature a V e feritoia incassata.
+  function piastra(x,y,z,w,h,l,mat){
+    const m=new T.Mesh(new T.BoxGeometry(w,h,l),mat);
+    m.position.set(x,y,z);
+    ugello.add(m);
+    return m;
   }
-  anello(.04,.087,.063,.12,acciaio);
-  anello(.15,.06,.045,.14,nero);
-  for(let i=0;i<4;i++)anello(.105+i*.028,.064-i*.003,.064-i*.003,.013,acciaio);
-  anello(.23,.047,.076,.065,acciaio);
-  anello(.265,.077,.074,.018,bordo);
-  anello(.275,.059,.059,.006,nero);
-  punta.position.z=.28;
+  piastra(0,.018,.025,.085,.045,.112,acciaio);
+  piastra(0,0,.074,.105,.032,.155,nero);
+  for(const lato of [-1,1]){
+    piastra(.054*lato,0,.096,.009,.041,.199,bordo);
+    for(let i=0;i<6;i++)
+      piastra(.024*lato,-.017,.013+i*.019,.055,.008,.006,acciaio).rotation.y=lato*.42;
+  }
+  piastra(0,0,.161,.101,.039,.071,bordo);
+  piastra(0,0,.197,.089,.023,.004,nero);
+  punta.position.z=.2;
   ugello.add(punta);
 
   const gruppo=new T.Group(),staccate=[];
   let rete=membranaCaress(),attiva;
-  const filo=new T.Mesh(new T.CylinderGeometry(.026,.02,1,8),nero);
+  const filo=new T.Mesh(new T.CylinderGeometry(.018,.011,1,8),nero);
   gruppo.add(ugello,filo,rete);
   function stacca(r){
     rete.stendi(r,r.pos,1);
@@ -268,9 +272,11 @@ function preparaFarCaress(bones){
       direzione.clone().addScaledVector(UP,-.29).normalize(),k);
     IK.ruota(gomito,wp(polso).sub(wp(gomito)).normalize(),
       target.clone().sub(wp(gomito)).normalize(),k);
-    ugello.position.copy(wp(polso)).lerp(wp(medio),.68);
-    ugello.quaternion.setFromUnitVectors(V(0,0,1),target.clone().sub(ugello.position).normalize());
-    ugello.scale.setScalar(Math.max(.001,k));
+    ugello.position.copy(wp(polso)).lerp(wp(medio),.3);
+    ugello.lookAt(target);
+    ugello.translateY(-.079);
+    ugello.lookAt(target);
+    ugello.scale.set(1,1,Math.max(.001,k));
     ugello.visible=true;
     const origine=wp(punta);
     passoFarCaress(p,dt,origine);
