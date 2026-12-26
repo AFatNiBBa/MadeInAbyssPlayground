@@ -33,7 +33,7 @@ const test = index.replace('<h1>Sottomarea</h1>', '<h1>Abisso</h1>')
   .replace('<div id="cards"></div>',match=>match+credits)
   .replace('<title>Sottomarea','<title>Prova Abisso')
   .replace('for(const f of [\'js/util\'', "window.abisso={};for(const f of ['js/util'")
-  .replace("'grafica/js/selva']", "'grafica/js/selva','test_abisso/brina','test_abisso/ottone','test_abisso/sciro','test_abisso/posa','test_abisso/sfera','test_abisso/inceneritore','test_abisso/sovraccarico','test_abisso/cavo','test_abisso/allenamento','test_abisso/cast']")
+  .replace("'grafica/js/selva']", "'grafica/js/selva','test_abisso/brina','test_abisso/ottone','test_abisso/sciro','test_abisso/posa','test_abisso/sfera','test_abisso/inceneritore','test_abisso/sovraccarico','test_abisso/cavo','test_abisso/allenamento','test_abisso/far_caress','test_abisso/cast']")
   .replace('await caricaArte();init();','await caricaArte();await avviaAbisso();init();');
 if (![peaceful,credits,style,'window.abisso={}',"test_abisso/cast",'await avviaAbisso()'].every(s=>test.includes(s))) throw Error('Struttura della pagina di prova cambiata');
 fs.writeFileSync(join(root,'prova_abisso.html'),test);

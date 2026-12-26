@@ -166,8 +166,8 @@ async function avviaAbisso() {
       ['Pugni meccanici','Pugno telescopico','Presa e oscillazione','Richiamo del braccio','Afferra / lascia','Lancio','Sovraccarico (attiva / disattiva)','Inceneritore']],
     ottone: ['Bondrewd', 'Fischietto bianco · reliquie', 2.45,
       'Combina il colpo di coda con le armi degli avambracci. Sparagmos concentra il danno in un raggio continuo.',
-      'Attiva {r} per trasformare i pugni in fendenti. Tieni {f} per mantenere il raggio.',
-      ['Pugni / fendenti','Spazzata di coda','Cattura','Raffica di reliquie','Lame degli avambracci','Sparagmos']],
+      'Premi {e} per avvolgere il bersaglio con Far Caress. Premi di nuovo {e} per stringere e staccare la rete. Tieni {f} per mantenere il raggio.',
+      ['Pugni / fendenti','Spazzata di coda','Far Caress','Raffica di reliquie','Lame degli avambracci','Sparagmos']],
     sciro: ['Faputa', 'Principessa degli Hollow · assalto', 1.87,
       'Attacca con quattro braccia e rigenerati divorando i nemici. Il grido colpisce chi ti circonda.',
       'Faputa si abbassa prima di muoversi. Tieni {c} per restare bassa da ferma, {dash} per correre su pareti e soffitti. Con {q} balzi nella direzione dello sguardo.',
@@ -240,6 +240,7 @@ async function avviaAbisso() {
       const bones = joints(model);
       const crawl = id === 'sciro' && preparaAppoggi(rig,model,bones);
       const coat = lord && preparaMantello(bones);
+      if(lord)rig.farCaress=preparaFarCaress(bones);
       const links = [];
       function bind(key,n,axis) {
         const bone = bones.get(n);
@@ -309,6 +310,7 @@ async function avviaAbisso() {
           bone.quaternion.copy(parent.invert().multiply(goal));
         }
         if (lord) coat(player,stride,dt);
+        if (lord) rig.farCaress.aggiorna(player,dt);
         if (crawl) crawl(player,pivot,dt);
         if (ombra) ombra(player,dt);
         if (cannon) cannon(player,dt);
@@ -326,6 +328,7 @@ async function avviaAbisso() {
     if(this.faro?.sfera)eliminaGuscio(this.faro.sfera);
     this.beamA?.auraReg?.dispose();
     this.rig.liberaOmbra?.();
+    this.rig.farCaress?.dispose();
     return dispose.call(this);
   };
   const draw = Player.prototype.drawHook;
@@ -338,7 +341,8 @@ async function avviaAbisso() {
     // Raffiche di tre colpi, poi pausa di raffreddamento.
     this.cooling = Math.max(0,(this.cooling || 0)-dt);
     const previous = this.cd.tur;
-    lordAttack.call(this,dt,{...input,q:input.q && !this.cooling});
+    comandoFarCaress(this,input);
+    lordAttack.call(this,dt,{...input,pE:false,q:input.q && !this.cooling});
     if (!previous && this.cd.tur) {
       this.volley = (this.volley || 0)+1;
       if (this.volley===3) { this.volley=0; this.cooling=.52; }
