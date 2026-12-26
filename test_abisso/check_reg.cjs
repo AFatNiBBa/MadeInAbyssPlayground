@@ -241,3 +241,35 @@ console.log('OK: origine del fascio e rinculo con giunti simulati');
   assert(p.lanciato===e && p.hook.st==='back');
   console.log('OK: Shift, V libero e con presa distante, separazione anche contro un muro');
 }
+{
+  const smooth=(a,b,t)=>clamp((t-a)/(b-a)), Snd={play(){}};
+  const {pugnoInGroppa,posaInGroppa,massoReg}=eval('"use strict";'+fs.readFileSync('test_abisso/cavo.js','utf8')+'\n;({pugnoInGroppa,posaInGroppa,massoReg})');
+  for(const lato of ['L','R']){
+    const libero=lato==='L'?'R':'L';
+    const j={};
+    for(const n of 'hips head torso aL aR eL eR lL lR kL kR'.split(' '))j[n]={rotation:V()};
+    let hits=0;
+    const reg={rig:{j,root:{updateMatrixWorld(){}}},mode:'ride',legaturaSella:{braccio:lato},rideE:{near:()=>V()},
+      center:()=>V(),deal(){hits++},chainCombo(steps){steps[0]()},
+      attack(name,dur,events,args){this.atk={name,dur,events,...args}}};
+    pugnoInGroppa(reg);
+    reg.atk.t=.42*reg.atk.impatto;posaInGroppa(reg);
+    const prima=j['e'+libero].rotation.x,fermo=j['e'+lato].rotation.x;
+    reg.atk.t=reg.atk.impatto;posaInGroppa(reg);
+    assert(j['e'+libero].rotation.x-prima>1.8);
+    assert.equal(j['e'+lato].rotation.x,fermo);
+    reg.atk.events[0][1]();assert.equal(hits,1);
+    reg.mode='norm';reg.atk.events[0][1]();assert.equal(hits,1);
+  }
+  Vec.prototype.distanceTo=function(v){return this.clone().sub(v).length()};
+  const mesh={position:V(),quaternion:{copy(){}},updateMatrixWorld(){}};
+  const reg={held:{mesh,appoggi:{L:V(.3,-.74,0),R:V(-.3,-.8,0)}},rig:{root:{worldToLocal:v=>v}}};
+  const parts=['L','R'].map((s,i)=>{
+    const x=i?-.3:.3;
+    const bone=y=>({getWorldPosition:()=>V(x,y,.05)});
+    return {s,upper:bone(1.3),f:{...bone(1),position:V()},hand:bone(.6),home:V()};
+  });
+  const appoggi=massoReg(reg,parts,1);
+  for(const s of ['L','R'])assert(mesh.position.y+appoggi[s].y-.028-1.3<=.7);
+  console.log('OK: pugni L/R, interruzione e portata con masso asimmetrico');
+}

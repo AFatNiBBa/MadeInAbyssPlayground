@@ -130,13 +130,13 @@ function tensioneReg(p,dt){
 
 // Misura una volta i due punti di contatto sulla faccia inferiore del masso.
 // I punti sono locali al masso, quindi non scivolano quando Reg si gira.
-function massoReg(p){
+function massoReg(p,parts,scale){
   const h=p.held,m=h.mesh, root=p.rig.root;
   if(!h.appoggi){
     const g=m.geometry;
     if(!g.boundingBox)g.computeBoundingBox();
     const box=g.boundingBox, c=box.getCenter(V());
-    const larghezza=Math.min(.39,(box.max.x-box.min.x)*m.scale.x*.24);
+    const larghezza=Math.min(.31,(box.max.x-box.min.x)*m.scale.x*.24);
     const fondo=box.min.y*m.scale.y;
     m.position.set(0,0,0);
     m.quaternion.identity();
@@ -149,7 +149,20 @@ function massoReg(p){
     }
   }
   m.quaternion.copy(root.quaternion);
-  m.position.copy(V(0,2.24-h.appoggi.fondo,.12).applyMatrix4(root.matrixWorld));
+  // Limite comune ai due polsi, tenendo conto dell'asimmetria della pietra.
+  let quota=Infinity;
+  for(const {s,upper,f,hand,home} of parts){
+    f.position.copy(home);
+    const spalla=root.worldToLocal(upper.getWorldPosition(V()));
+    const gomito=root.worldToLocal(f.getWorldPosition(V()));
+    const polso=root.worldToLocal(hand.getWorldPosition(V()));
+    const lunghezza=(spalla.distanceTo(gomito)+gomito.distanceTo(polso))*.987;
+    const punto=h.appoggi[s];
+    const dx=punto.x-spalla.x,dz=punto.z+.12-.0705*scale-spalla.z;
+    const verticale=Math.sqrt(Math.max(0,lunghezza**2-dx**2-dz**2));
+    quota=Math.min(quota,spalla.y+verticale+.028*scale-punto.y);
+  }
+  m.position.copy(V(0,quota,.12).applyMatrix4(root.matrixWorld));
   m.updateMatrixWorld(true);
   return h.appoggi;
 }
@@ -161,38 +174,51 @@ function sorreggiReg(p,parte,cavo,appoggi,scale){
   const fuori=V(segno,0,0).applyQuaternion(q);
   const avanti=V(0,0,1).applyQuaternion(q);
   const contatto=appoggi[s].clone().applyQuaternion(q).add(p.held.mesh.position);
-  const gomito=up.clone().addScaledVector(fuori,.8).addScaledVector(avanti,.25).normalize();
-  const da=f.parent.localToWorld(home.clone()).sub(upper.getWorldPosition(V())).normalize();
-  IK.ruota(upper,da,gomito,1);
-  const start=f.parent.localToWorld(home.clone());
-  const direzione=up.clone().addScaledVector(fuori,-.21).normalize();
-  const rot=f.getWorldQuaternion(new THREE.Quaternion());
-  const parent=f.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
-  f.quaternion.setFromUnitVectors(axis.clone().applyQuaternion(rot),direzione).multiply(rot).premultiply(parent);
+  f.position.copy(home);
+  socket.visible=false;
+  cavo.hide();
+  const polso=contatto.addScaledVector(up,-.028*scale).addScaledVector(avanti,-.0705*scale);
+  IK.arto(upper,f,hand.position,polso,fuori.addScaledVector(avanti,.35));
   // Palmi rivolti in alto, dita in avanti.
   const x=up.clone().multiplyScalar(segno);
   const palm=new THREE.Quaternion().setFromRotationMatrix(
     new THREE.Matrix4().makeBasis(x,avanti,V().crossVectors(x,avanti)));
   hand.quaternion.copy(f.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(palm);
-  const polso=contatto.addScaledVector(up,-.028*scale).addScaledVector(avanti,-.0705*scale);
-  const end=polso.addScaledVector(direzione,-hand.position.length()*scale);
-  f.parent.worldToLocal(f.position.copy(end));
-  socket.visible=true;
   f.updateMatrixWorld(true);
-  cavo.set(start,end,.035);
-  cavo.draw(start,end,.054*scale,null,!!p.sovraccarico);
+}
+
+function pugnoInGroppa(p){
+  const e=p.rideE;
+  if(!e || e.dead)return;
+  function colpo(forte){
+    const impatto=forte?.22:.13;
+    p.attack('pugnoSella',forte?.56:.35,[[impatto,()=>{
+      if(p.mode!=='ride' || p.rideE!==e || e.dead)return;
+      const at=e.near(p.center());
+      p.deal(e,forte?32:14,{at,heavy:forte,knock:0});
+      Snd.play(forte?'heavy':'hit');
+      G.shake(forte?.38:.13);
+    }]],{impatto,forte});
+  }
+  p.chainCombo([()=>colpo(false),()=>colpo(false),()=>colpo(true)]);
 }
 
 function posaInGroppa(p){
   const j=p.rig.j;
   j.hips.rotation.set(0,0,0);
-  j.torso.rotation.set(.36,0,0);
+  const a=p.atk?.name==='pugnoSella'?p.atk:null;
+  const u=a?a.t/a.impatto:0;
+  const carica=a?smooth(0,.42,u)*(1-smooth(.42,.82,u)):0;
+  const colpo=a?smooth(.42,1,u)*(1-smooth(1,1.92,u)):0;
+  const vincolato=p.legaturaSella?.braccio || p.tiro;
+  const latoLibero=vincolato==='L'?-1:1;
+  j.torso.rotation.set(.36-.23*carica+colpo*(a?.forte?.9:.73),latoLibero*(.36*carica-.29*colpo),0);
   j.head.rotation.set(-.27,0,0);
   for(const s of ['L','R']){
     const lato=s==='L'?1:-1;
-    const presa=p.legaturaSella?.braccio===s;
-    j['a'+s].rotation.set(presa?-.48:-.15,0,lato*(presa?.16:.32));
-    j['e'+s].rotation.set(presa?-.24:-.93,0,0);
+    const presa=vincolato===s;
+    j['a'+s].rotation.set(presa?-.48:-.15+.62*carica-.84*colpo,0,lato*(presa?.16:.32+.42*carica-.28*colpo));
+    j['e'+s].rotation.set(presa?-.24:-.93-1.18*carica+.88*colpo,0,0);
     j['l'+s].rotation.set(-.64,0,lato*.34);
     j['k'+s].rotation.set(1.13,0,0);
   }

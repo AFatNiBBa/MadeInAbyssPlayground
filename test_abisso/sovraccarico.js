@@ -22,6 +22,7 @@ function comandiReg(p,input,dt){
     UI.toast(p.sovraccarico?'Sovraccarico':'Sovraccarico disattivato');
   }
   if(!p.sovraccarico || p.hp<=0)return i;
+  if(p.mode==='ride'){p.aperturaReg=0;return i;}
   p.aperturaReg=damp(p.aperturaReg,i.light?1:0,12,dt);
   i.light=i.pDash=false;
   const muro=p.mode==='hang';

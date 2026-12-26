@@ -377,6 +377,10 @@ async function avviaAbisso() {
     this.rig.retarget?.(this,args[0]);
   };
   pp.brina = function(dt,input,dir) {
+    if(this.mode==='ride' && input.light && !this.faro && !this.held){
+      pugnoInGroppa(this);
+      input={...input,light:false};
+    }
     const firing = this.faro;
     this.tieniFascio = !!input.f && $('senzaRicarica').checked;
     reg.call(this,dt,input,dir);
@@ -614,7 +618,7 @@ function bracciaReg(rig,bones,scale) {
   const start=V(),dir=V(),end=V(),axis=V(),world=new T.Quaternion(),parent=new T.Quaternion();
   rig.lancio=p=>{
     rig.root.updateMatrixWorld(true);
-    const appoggi=p.held?.mesh && massoReg(p);
+    const appoggi=p.held?.mesh && massoReg(p,parts,scale);
     for(const parte of parts){
       const {s,f,home,axis:local,reach,socket}=parte;
       socket.visible=false;
