@@ -173,8 +173,8 @@ function membranaCaress(){
         float masque=smoothstep(-aa,aa,d);
         vec3 n=normalize(cross(dFdx(v),dFdy(v)));
         float eclat=pow(abs(dot(n,normalize(vec3(.4,.8,.25)))),6.);
-        vec3 c=vec3(.16,.127,.177)+vec3(.17,.14,.18)*eclat;
-        c+=vec3(.26,.21,.23)*exp(-abs(d-.045)*19.);
+        vec3 c=vec3(.086,.065,.104)+vec3(.104,.082,.125)*eclat;
+        c+=vec3(.165,.127,.156)*exp(-abs(d-.045)*19.);
         if(masque<.03)discard;
         gl_FragColor=vec4(c,masque*opacita);
       }`
@@ -291,7 +291,11 @@ function preparaFarCaress(bones){
 
   const gruppo=new T.Group(),staccate=[];
   let rete=membranaCaress(),attiva;
-  const filo=new T.Mesh(new T.CylinderGeometry(.018,.011,1,8),nero);
+  const filo=new T.Mesh(new T.CylinderGeometry(.018,.011,1,12),rete.material);
+  // Campiona la zona continua della rete vicino alla bocca, senza fori.
+  const uvFilo=filo.geometry.attributes.uv;
+  for(let i=0;i<uvFilo.count;i++)uvFilo.setY(i,1);
+  filo.renderOrder=2;
   gruppo.add(filo,rete);
   // La manica segue l'avambraccio. Il polso rimane libero di piegarsi.
   gomito.add(ugello);
@@ -316,6 +320,7 @@ function preparaFarCaress(bones){
     rete.visible=true;
     staccate.push({mesh:rete,r});
     rete=membranaCaress();
+    filo.material=rete.material;
     rete.visible=false;
     gruppo.add(rete);
   }
