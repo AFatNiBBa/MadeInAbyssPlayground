@@ -225,6 +225,11 @@ function preparaFarCaress(bones){
   const acciaio=new T.MeshStandardMaterial({color:0x544958,metalness:.74,roughness:.36});
   const nero=new T.MeshStandardMaterial({color:0x17121c,roughness:.64});
   const bordo=new T.MeshStandardMaterial({color:0xb19778,metalness:.65,roughness:.31});
+  const base=new T.Group(),testa=new T.Group();
+  ugello.add(base,testa);
+  // Sezione comune a lamelle e testa, mantenendo la lunghezza originale.
+  base.scale.set(.05/.041,.0195/.016,1);
+  testa.scale.set(.05/.059,.0195/.023,1);
   // Sezione esagonale schiacciata, con feritoia incassata nella bocca.
   function sezione(w,h,z,l,mat,foro=false){
     const sagoma=new T.Shape();
@@ -249,14 +254,14 @@ function preparaFarCaress(bones){
     const geo=new T.ExtrudeGeometry(sagoma,{depth:l,bevelSegments:1,bevelSize:.001,bevelThickness:.001});
     const m=new T.Mesh(geo,mat);
     m.position.z=z;
-    ugello.add(m);
+    (z<.121?base:testa).add(m);
   }
   // Ogni lamella attraversa tutto lo spessore del tratto mobile.
   function dettaglio(x,y,z,w,h,l,mat,angolo=0){
     const pezzo=new T.Mesh(new T.BoxGeometry(w,h,l),mat);
     pezzo.position.set(x,y,z);
     pezzo.rotation.y=angolo;
-    ugello.add(pezzo);
+    (z<.121?base:testa).add(pezzo);
   }
   for(let i=0;i<6;i++){
     const z=-.043+i*.025;
@@ -271,7 +276,7 @@ function preparaFarCaress(bones){
     const lamella=new T.Mesh(geo,[acciaio,nero]);
     lamella.scale.set(.041/.07,.016/.037,1);
     lamella.position.z=z;
-    ugello.add(lamella);
+    base.add(lamella);
     for(const lato of [-1,1]){
       dettaglio(lato*.011,.016,z+.012,.024,.002,.003,bordo,lato*.41);
     }
@@ -284,11 +289,11 @@ function preparaFarCaress(bones){
     sperone.scale.set(.009,.009,.023);
     sperone.position.set(lato*.059,0,.135);
     sperone.rotation.y=-lato*.16;
-    ugello.add(sperone);
+    testa.add(sperone);
   }
   sezione(.041,.016,-.049,.008,bordo);
-  sezione(.042,.017,.106,.011,acciaio);
-  sezione(.047,.019,.117,.004,bordo);
+  sezione(.041,.016,.106,.011,acciaio);
+  sezione(.041,.016,.117,.004,bordo);
   sezione(.059,.023,.121,.078,acciaio);
   sezione(.059,.023,.201,.003,nero);
   sezione(.059,.023,.206,.009,acciaio,true);
