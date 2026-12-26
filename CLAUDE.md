@@ -1,6 +1,6 @@
 # Abisso
 
-Gioco 3D a ondate (Three.js, script classici, si apre da `index.html`) con Reg, Bondrewd e Faputa di Made in Abyss. Uso personale, non distribuito. Creature, mondo e interfaccia vengono da Sottomarea, il gioco originale da cui è nato.
+Gioco 3D a ondate (Three.js, script classici, si apre da `index.html`) con Reg, Bondrewd e Faputa di Made in Abyss. Progetto di fan non commerciale, licenza in `LICENSE.md`. Creature, mondo e interfaccia vengono da Sottomarea, il gioco originale da cui è nato.
 
 Versioni recuperabili, come tag git: `sottomarea` (gioco originale con Brina, Madre Ottone, Sciro e Scheggia, e il suo CLAUDE.md) e `prova-abisso` (la prova dei personaggi prima del riordino), `storico-abisso` (le versioni intermedie di quella prova: un commit per ogni vecchio zip di `prove/`). Per vederne un file: `git show prova-abisso:test_abisso/cast.js`.
 
