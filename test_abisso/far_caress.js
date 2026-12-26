@@ -282,8 +282,8 @@ function preparaFarCaress(bones){
     // Sperone sfaccettato sullo spigolo tra le lamelle e la bocca.
     const sperone=new T.Mesh(new T.OctahedronGeometry(1),bordo);
     sperone.scale.set(.009,.009,.023);
-    sperone.position.set(lato*.033,.024,.135);
-    sperone.rotation.x=.22;
+    sperone.position.set(lato*.059,0,.135);
+    sperone.rotation.y=-lato*.16;
     ugello.add(sperone);
   }
   sezione(.041,.016,-.049,.008,bordo);
