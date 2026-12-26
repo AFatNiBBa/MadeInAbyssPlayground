@@ -20,7 +20,7 @@ Versioni recuperabili, come tag git: `sottomarea` (gioco originale con Brina, Ma
 - `personaggi/reg/`: `reg.ts` classe e comandi, `corpo.ts` posa, `presa.ts` braccia estensibili (stati di `hook` descritti in testa), `cavo.ts` disegno dei cavi, `parete.ts`, `sovraccarico.ts`, `inceneritore.ts` (stati di `sparo` in testa), `sfera.ts`.
 - `personaggi/bondrewd/`: `bondrewd.ts`, `corpo.ts`, `far_caress.ts` (fasi: ugello, volo, spinta, aperta, stretta, staccata).
 - `personaggi/faputa/`: `faputa.ts`, `corpo.ts` (passo a sei zampe), `parete.ts` (pareti e soffitti), `posa.js` (generata).
-- `personaggi/sorgenti/`: script Blender che generano `modello.js` e `posa.js` dai .blend in `~/Downloads/models` (mai modificarli). `export.py` e `posa.py` scrivono nel gioco, `diag.py` e `arms_test.py` controllano; con `USCITA=<cartella>` scrivono altrove.
+- `personaggi/sorgenti/`: script Blender che generano `modello.js` e `posa.js` dagli originali di Sketchfab in `blend/` (`reg`, `bondrewd`, `faputa`: mai modificarli né risalvarli; texture già incorporate, nessun file esterno). Con Blender 4.5.2 il risultato è identico byte per byte: prima `export.py`, poi `posa.py`, che legge il modello generato. `export.py` e `posa.py` scrivono nel gioco, `diag.py` e `arms_test.py` controllano; con `USCITA=<cartella>` scrivono altrove.
 - Attribuzioni e licenze Sketchfab stanno sotto le schede del menu, in `index.html`: vanno conservate. Il modello di Reg è CC BY-NC.
 - Reg e Faputa sono bambini: sempre coperti, mai sessualizzati.
 - Rinviata, da non fare senza che venga chiesta: la modalità fantasma di Faputa. Prima di iniziarla chiedere i dettagli.
@@ -43,6 +43,6 @@ Versioni recuperabili, come tag git: `sottomarea` (gioco originale con Brina, Ma
 - `prove/prova.js`: strumenti di prova da caricare a mano nella pagina (`nuova`, `vai`, `foto`, `pilota`; per Esplora `entra(id, mondo)`, `scena`; `vetrina` mostra i modelli di forme.js). Non fa parte del gioco.
 - `npm run prova`, oppure `node prove/controlli.mjs [nomi]` dopo aver compilato: controlli automatici sul gioco vero, in un Edge senza finestra (circa mezzo minuto). Uno script per argomento in `prove/controlli/`. Da lanciare dopo ogni modifica a personaggi, comandi o telecamera.
 - `npm run unico` (compila e lancia `prove/costruisci.mjs`): gioco in un unico file che funziona senza rete, `dist/abisso.html` (non versionato). Uno script nuovo va aggiunto solo all'elenco in `index.html`. Prova: `PAGINA=dist/abisso.html node prove/controlli.mjs`.
-- Repo git locale (nessun remoto): niente cartelle di backup, fare commit a ogni modifica compiuta.
+- Repo git con remoto pubblico `origin` (GitHub): niente cartelle di backup, fare commit a ogni modifica compiuta, push solo quando viene chiesto.
 - Blender: `C:\Program Files\Blender Foundation\Blender 4.5\blender.exe`, usato da riga di comando.
 - Arte e suoni generati: leggere `docs/rfab-api.md` prima di usarli (chiave in `.env`, tetto di spesa, niente telefonate).

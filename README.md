@@ -25,7 +25,7 @@ Poi aprire `index.html` nel browser. Serve la connessione, perché Three.js vien
 | Modello di Faputa | [kopsinz, su Sketchfab](https://sketchfab.com/3d-models/faputa-made-in-abyss-animatable-bf23cc901cad47e18bb12bfa2d4a37a7) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Three.js | [three.js](https://github.com/mrdoob/three.js) | MIT |
 
-I modelli sono stati modificati: materiali e animazioni adattati al gioco, avambracci di Reg rifatti.
+I modelli usati dal gioco sono stati modificati: materiali e animazioni adattati al gioco, avambracci di Reg rifatti. Gli originali, solo rinominati, sono in `personaggi/sorgenti/blend/`.
 
 ## Uso
 
