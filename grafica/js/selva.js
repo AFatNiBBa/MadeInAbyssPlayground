@@ -148,7 +148,7 @@ const Selva = Object.assign(Object.create({ ...Massiccio }), {
     if (P.ground && this.vy < -7 && P.hp > 0) { const H = this.NX / 2, i = this.id(Math.floor(P.pos.x / 2) + H, Math.floor((P.pos.y - .2) / 2), Math.floor(P.pos.z / 2) + H); if (i >= 0 && this.T[i] === 7) { P.vel.y = clamp(-this.vy * .95, 17, 34); P.ground = false; P.jumps = 2; P.leaping = false; P.pos.y += .05; Snd.play('leap'); FX.ground(P.pos, .5, 0xffb0d0, .35, 3); FX.puff(P.pos, 8, 0xffd8e8, 5, .6); } } this.vy = P.vel.y;
   },
   luce(r) {
-    const P = G.player, k = this.luceA(P.center()), lv = this.livelloDi(P.pos.y), zi = this.zq; this.pl = damp(this.pl ?? k, k, 4, r); this.uPL.value = this.pl; G.sun.intensity = 2.75 * (1 - G.dk * .75) * this.pl; G.hemi.intensity = 1.95 * (1 - G.dk * .45 + G.rd * .5) * this.pl; G.sun.color.set(0xfff0c0); G.hemi.color.set(0xd8fbff); G.hemi.groundColor.set(0xb8e070);
+    const P = G.player, k = this.luceA(P.center()), lv = this.livelloDi(P.pos.y), zi = this.zq; this.pl = damp(this.pl ?? k, k, 4, r); this.uPL.value = this.pl; G.sun.intensity = 2.75 * (1 - G.dk * .75) * this.pl; G.hemi.intensity = 1.95 * (1 - G.dk * .45) * this.pl; G.sun.color.set(0xfff0c0); G.hemi.color.set(0xd8fbff); G.hemi.groundColor.set(0xb8e070);
     this.nb = this.nb || new THREE.Color(0xb0f0d0); this.nb.lerp(col(zi >= 0 ? this.Z[zi].neb : [0xa6ecf0, 0xa4ecc4, 0x9ee8b8][lv]), 1 - Math.exp(-1.2 * r)); NEBBIA.copy(this.nb); G.scene.fog.color.copy(NEBBIA); G.scene.fog.near = damp(G.scene.fog.near, [70, 58, 44][lv], 1, r); G.scene.fog.far = damp(G.scene.fog.far, [460, 420, 360][lv], 1, r); World.umore.value = 0; World.casc.uniforms.u.value = 0;
   }
 });

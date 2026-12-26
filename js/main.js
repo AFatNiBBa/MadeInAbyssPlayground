@@ -1,6 +1,6 @@
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('sottomarea_' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('sottomarea_' + k, JSON.stringify(v)); } catch { } } };
-const Cfg = Object.assign({ quality: 'alta', vol: .6, sens: 1 }, store.get('cfg', {}));
+const Cfg = Object.assign({ quality: matchMedia('(pointer:coarse)').matches ? 'media' : 'alta', vol: .6, sens: 1 }, store.get('cfg', {}));
 
 const Cam = {
   yaw: 0, pitch: -.12, dist: 7.2, dir: null, target: null, fov: 68, kick: 0,
@@ -52,7 +52,7 @@ const UI = {
   show(id) { document.querySelectorAll('.scr').forEach(e => e.classList.toggle('on', e.id === id || (e.id === 'hud' && (['pause', 'upgrade'].includes(id) || (id === 'comandi' && G.state === 'pause'))))); },
   cards() { const b = $('cards'); b.innerHTML = ''; for (const id in CHARS) { const c = CHARS[id], e = document.createElement('button'); e.className = 'card' + (id === Game.sel ? ' sel' : ''); e.innerHTML = `<b>${c.name}</b><span>${c.role}</span>`; e.onclick = () => { Snd.init(); Snd.play('ui'); Game.preview(id); }; b.appendChild(e); } const c = CHARS[Game.sel]; $('desc').innerHTML = `<p>${c.desc}</p><ul>${c.moves.map(m => `<li><kbd>${Input.nome(m[2])}</kbd>${m[1]}</li>`).join('')}</ul><p class="tip">${Input.testo(c.tip)}</p>`; $('tastiBase').innerHTML = [['su,sx,giu,dx', 'muovi'], ['jump', 'salta'], ['dash', 'schiva'], ['lock', 'aggancia mira']].map(([a, t]) => `<kbd>${a.split(',').map(q => Input.nome(q)).join(' ')}</kbd>${t}`).join(' &nbsp; ') + ' &nbsp; <kbd>Esc</kbd>pausa'; },
   nomi() { if (G.state === 'menu') this.cards(); else this.skills(); },
-  skills() { const p = G.player; $('skills').innerHTML = p.def.moves.map(m => `<div class="sk" data-k="${m[2]}" data-cd="${m[3] || 0}"><i></i><kbd>${Input.nome(m[2])}</kbd><span>${m[1].replace(/ \(.*/, '')}</span></div>`).join(''); this.sk = [...document.querySelectorAll('.sk')]; $('pname').textContent = p.def.name; },
+  skills() { const p = G.player; $('skills').innerHTML = p.def.moves.map(m => `<div class="sk" data-k="${m[2]}" data-cd="${m[3] || 0}"><i></i><kbd>${Input.nome(m[2])}</kbd><span>${m[1].replace(/ \(.*/, '')}</span></div>`).join(''); this.sk = [...document.querySelectorAll('.sk')]; Tocco.disponi(); $('pname').textContent = p.def.name; },
   banner(a, b) { const e = $('banner'); e.innerHTML = `<h2>${a}</h2><p>${b || ''}</p>`; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); },
   toast(t) { const e = $('toast'); e.textContent = t; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }, flash() { const e = $('flash'); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }, hurt() { const e = $('hurtv'); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); },
   update() {

@@ -10,6 +10,7 @@ const verificato = testo => ESITI.push(testo);
 
 const TASTI = ['jump', 'dash', 'light', 'heavy', 'e', 'c', 'q', 'v', 'r', 'f'];
 let tenuti = {}, premuti = {};
+const leggiVero = Input.read;
 Input.read = () => {
   const I = Input.I;
   I.mx = I.my = 0;

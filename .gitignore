@@ -6,3 +6,4 @@ node_modules/
 __pycache__/
 # copie di sicurezza delle sessioni di prova
 prove/*.zip
+dist/

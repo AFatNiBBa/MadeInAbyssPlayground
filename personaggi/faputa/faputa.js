@@ -230,6 +230,6 @@ CHARS.faputa = {
   classe: Faputa, modello: MODELLO_FAPUTA, build: () => new CorpoFaputa(),
   name: 'Faputa', role: 'Principessa degli Hollow · assalto', hp: 100, speed: 12, salto: 17.5, color: 0x50d0ff,
   desc: 'Attacca con quattro braccia e rigenerati divorando i nemici. Il grido colpisce chi ti circonda.',
-  moves: [['', 'Raffica a quattro braccia', 'light'], ['', 'Artigli', 'heavy', .5], ['', 'Morso rigenerante', 'e', 2.6], ['', 'Balzo', 'q', .7], ['', 'Grido di Faputa', 'r', 6], ['', 'Abbassati (tieni)', 'c']],
+  moves: [['Raffica', 'Raffica a quattro braccia', 'light'], ['Artigli', 'Artigli', 'heavy', .5], ['Morso', 'Morso rigenerante', 'e', 2.6], ['Balzo', 'Balzo', 'q', .7], ['Grido', 'Grido di Faputa', 'r', 6], ['Giù', 'Abbassati (tieni)', 'c']],
   tip: 'Faputa si abbassa prima di muoversi. Tieni {c} per restare bassa da ferma, {dash} per correre su pareti e soffitti. Con {q} balzi nella direzione dello sguardo.'
 };

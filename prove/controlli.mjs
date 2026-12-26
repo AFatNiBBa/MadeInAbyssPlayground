@@ -1,6 +1,7 @@
 /* Controlli automatici: aprono il gioco vero in un Edge senza finestra e ne verificano le mosse.
      node prove/controlli.mjs            tutti, in parallelo (circa mezzo minuto)
      node prove/controlli.mjs reg faputa solo quelli indicati
+   Con PAGINA=dist/abisso.html provano la versione in un unico file, senza rete.
    Ogni file di prove/controlli/ è uno script eseguito nella pagina dopo comuni.js. */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,7 +11,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const EDGE = process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const QUI = path.dirname(fileURLToPath(import.meta.url)), CARTELLA = path.join(QUI, 'controlli');
-const PAGINA = pathToFileURL(path.join(QUI, '..', 'index.html')).href;
+const PAGINA = pathToFileURL(process.env.PAGINA ? path.resolve(process.env.PAGINA) : path.join(QUI, '..', 'index.html')).href;
+const SENZA_RETE = process.env.PAGINA ? ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] : [];
 const attendi = ms => new Promise(r => setTimeout(r, ms));
 const leggi = nome => fs.readFileSync(path.join(CARTELLA, nome + '.js'), 'utf8');
 
@@ -27,7 +29,7 @@ async function collega(porta) {
 
 async function esegui(nome, porta) {
   const profilo = fs.mkdtempSync(path.join(os.tmpdir(), 'abisso-'));
-  const edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=' + porta, '--user-data-dir=' + profilo, '--window-size=1280,720', '--mute-audio', PAGINA], { stdio: 'ignore' });
+  const edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=' + porta, '--user-data-dir=' + profilo, '--window-size=1280,720', '--mute-audio', ...SENZA_RETE, PAGINA], { stdio: 'ignore' });
   const errori = [], risposte = new Map();
   let ws, id = 0;
   const chiama = (method, params = {}) => new Promise(r => { risposte.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });

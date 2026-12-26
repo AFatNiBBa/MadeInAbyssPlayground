@@ -201,6 +201,6 @@ CHARS.bondrewd = {
   classe: Bondrewd, modello: MODELLO_BONDREWD, build: () => new CorpoBondrewd(),
   name: 'Bondrewd', role: 'Fischietto bianco · reliquie', hp: 110, speed: 10.5, salto: 15, raggi: true, color: 0xff8a40,
   desc: 'Combina il colpo di coda con le armi degli avambracci. Sparagmos concentra il danno in un raggio continuo.',
-  moves: [['', 'Pugni / fendenti', 'light'], ['', 'Spazzata di coda', 'heavy', .8], ['', 'Far Caress', 'e', 5], ['', 'Raffica di reliquie', 'q', 0], ['', 'Lame degli avambracci', 'r', 14], ['', 'Sparagmos', 'f', 0]],
+  moves: [['Pugni', 'Pugni / fendenti', 'light'], ['Coda', 'Spazzata di coda', 'heavy', .8], ['Far Caress', 'Far Caress', 'e', 5], ['Reliquie', 'Raffica di reliquie', 'q', 0], ['Lame', 'Lame degli avambracci', 'r', 14], ['Sparag-mos', 'Sparagmos', 'f', 0]],
   tip: 'Premi {e} per spingere il bersaglio contro terra o un muro con Far Caress. Premi di nuovo {e} per stringere e staccare la rete. Tieni {f} per mantenere il raggio.'
 };

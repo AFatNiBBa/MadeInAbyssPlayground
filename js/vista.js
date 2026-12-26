@@ -40,7 +40,11 @@ const Vista = {
     if (G.state === 'menu' && panel.scrollHeight > panel.clientHeight + 1 && e.clientX < panel.getBoundingClientRect().left + panel.clientWidth * .04 + 530) return;
     e.preventDefault();
     const unita = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 100 : 1; // righe, pagine o pixel
-    z.meta = clamp(z.meta * Math.exp(clamp(e.deltaY * unita, -160, 160) * .0015), z.min, z.max);
+    this.ingrandisci(Math.exp(clamp(e.deltaY * unita, -160, 160) * .0015));
+  },
+  ingrandisci(k) { // k > 1 allontana
+    const z = this.zoom[G.state];
+    if (z) z.meta = clamp(z.meta * k, z.min, z.max);
   },
   menu(t) {
     const z = this.zoom.menu, c = G.camera;

@@ -32,7 +32,7 @@ Object.assign(Reg.prototype, {
       h.lancioAuto = true;
       if (h.legato) i.pQ = true; else h.kind = 'pull';
     }
-    const tiene = a => Number(!!Input.k[Input.tasti[a]]), delta = (tiene('estendi') - tiene('ritrai')) * dt * 14;
+    const delta = (Input.tiene('estendi') - Input.tiene('ritrai')) * dt * 14;
     if (h.st === 'pend') {
       if (delta) h.len = clamp((h.len ?? this.hand(this.tiro).sub(h.pos).length()) + delta, 1, 46);
       return i;

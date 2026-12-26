@@ -198,6 +198,6 @@ CHARS.reg = {
   classe: Reg, modello: MODELLO_REG, build: () => new CorpoReg(),
   name: 'Reg', role: 'Cyborg · braccia estensibili', hp: 120, speed: 11, salto: 15, raggi: true, color: 0xffb050,
   desc: 'In sovraccarico avanzi a balzi. Tieni premuto l’attacco leggero per allargare i cavi. L’Inceneritore genera una sfera distruttiva.',
-  moves: [['', 'Pugni meccanici', 'light'], ['', 'Pugno telescopico', 'heavy', .55], ['', 'Presa e oscillazione', 'e', .3], ['', 'Richiamo del braccio', 'c', .5], ['', 'Afferra / lascia', 'q', .5], ['', 'Lancio', 'v', .3], ['', 'Sovraccarico (attiva / disattiva)', 'r', 0], ['', 'Inceneritore', 'f', 18]],
+  moves: [['Pugni', 'Pugni meccanici', 'light'], ['Pugno lungo', 'Pugno telescopico', 'heavy', .55], ['Presa', 'Presa e oscillazione', 'e', .3], ['Raggiungi', 'Richiamo del braccio', 'c', .5], ['Afferra', 'Afferra / lascia', 'q', .5], ['Lancio', 'Lancio', 'v', .3], ['Sovrac-carico', 'Sovraccarico (attiva / disattiva)', 'r', 0], ['Incene-ritore', 'Inceneritore', 'f', 18]],
   tip: 'Tieni {heavy} per lasciare il braccio disteso. {ritrai} accorcia il cavo, {estendi} lo allunga. {e} lega o sgancia, {q} tira, {c} ti porta alla presa, {v} afferra e lancia.'
 };
