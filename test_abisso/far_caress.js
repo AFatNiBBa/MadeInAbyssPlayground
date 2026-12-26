@@ -245,22 +245,32 @@ function preparaFarCaress(bones){
     m.position.z=z;
     ugello.add(m);
   }
-  // Lamelle a V, incassate fra le guide laterali.
+  // Ogni lamella attraversa tutto lo spessore del tratto mobile.
   function dettaglio(x,y,z,w,h,l,mat,angolo=0){
     const pezzo=new T.Mesh(new T.BoxGeometry(w,h,l),mat);
     pezzo.position.set(x,y,z);
     pezzo.rotation.y=angolo;
     ugello.add(pezzo);
   }
-  sezione(.068,.034,-.045,.158,nero);
-  for(const lato of [-1,1]){
-    for(let i=0;i<6;i++){
-      const z=-.034+i*.024;
-      dettaglio(lato*.019,.035,z,.044,.007,.015,acciaio,lato*.47);
-      dettaglio(lato*.019,.039,z+.006,.044,.002,.0025,bordo,lato*.47);
+  for(let i=0;i<6;i++){
+    const z=-.043+i*.025;
+    const profilo=new T.Shape();
+    profilo.moveTo(-.07,0);
+    for(const [x,y] of [[-.038,-.035],[0,-.037],[.038,-.035],[.07,0],[.038,.035],[0,.037],[-.038,.035]])profilo.lineTo(x,y);
+    profilo.closePath();
+    const geo=new T.ExtrudeGeometry(profilo,{depth:.017,bevelSegments:1,bevelSize:.0015,bevelThickness:.0015});
+    const p=geo.attributes.position;
+    for(let j=0;j<p.count;j++)p.setZ(j,p.getZ(j)+.018*(1-Math.abs(p.getX(j))/.07));
+    geo.computeVertexNormals();
+    const lamella=new T.Mesh(geo,[acciaio,nero]);
+    lamella.position.z=z;
+    ugello.add(lamella);
+    for(const lato of [-1,1]){
+      dettaglio(lato*.019,.037,z+.012,.039,.0025,.003,bordo,lato*.25);
     }
-    dettaglio(lato*.039,.034,.032,.005,.009,.15,bordo);
-    dettaglio(lato*.064,0,.032,.012,.014,.15,acciaio);
+    sezione(.047,.021,z+.019,.012,nero);
+  }
+  for(const lato of [-1,1]){
     dettaglio(lato*.031,.023,.167,.004,.003,.085,bordo);
     const perno=new T.Mesh(new T.CylinderGeometry(.012,.012,.008,8),bordo);
     perno.rotation.z=Math.PI/2;
