@@ -1,7 +1,8 @@
 {
   "name": "abisso",
   "private": true,
-  "description": "Gioco 3D a ondate. Uso personale, non distribuito.",
+  "description": "Gioco 3D a ondate. Progetto di fan non commerciale.",
+  "license": "SEE LICENSE IN LICENSE.md",
   "scripts": {
     "build": "tsc",
     "watch": "tsc --watch",
