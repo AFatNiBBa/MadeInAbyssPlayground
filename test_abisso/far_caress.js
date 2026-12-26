@@ -220,28 +220,42 @@ function membranaCaress(){
 function preparaFarCaress(bones){
   const T=THREE;
   const spalla=bones.get('arm right shoulder 2'),gomito=bones.get('arm right elbow');
-  const polso=bones.get('arm right wrist'),medio=bones.get('arm right finger 3a');
+  const polso=bones.get('arm right wrist');
   const ugello=new T.Group(), punta=new T.Group();
   const acciaio=new T.MeshStandardMaterial({color:0x544958,metalness:.74,roughness:.36});
   const nero=new T.MeshStandardMaterial({color:0x17121c,roughness:.64});
   const bordo=new T.MeshStandardMaterial({color:0xb19778,metalness:.65,roughness:.31});
-  // Guida piatta sotto il palmo, con nervature a V e feritoia incassata.
-  function piastra(x,y,z,w,h,l,mat){
-    const m=new T.Mesh(new T.BoxGeometry(w,h,l),mat);
-    m.position.set(x,y,z);
+  // Sezione esagonale schiacciata, con feritoia incassata nella bocca.
+  function sezione(w,h,z,l,mat,foro=false){
+    const sagoma=new T.Shape();
+    sagoma.moveTo(-w,0);
+    for(const [x,y] of [[-.55,-1],[.55,-1],[1,0],[.55,1],[-.55,1]])sagoma.lineTo(w*x,h*y);
+    sagoma.closePath();
+    if(foro){
+      const taglio=new T.Path();
+      taglio.moveTo(-.035,-.005);
+      taglio.lineTo(-.035,.005);
+      taglio.lineTo(.035,.005);
+      taglio.lineTo(.035,-.005);
+      taglio.closePath();
+      sagoma.holes.push(taglio);
+    }
+    const geo=new T.ExtrudeGeometry(sagoma,{depth:l,bevelSegments:1,bevelSize:.001,bevelThickness:.001});
+    const m=new T.Mesh(geo,mat);
+    m.position.z=z;
     ugello.add(m);
-    return m;
   }
-  piastra(0,.018,.025,.085,.045,.112,acciaio);
-  piastra(0,0,.074,.105,.032,.155,nero);
-  for(const lato of [-1,1]){
-    piastra(.054*lato,0,.096,.009,.041,.199,bordo);
-    for(let i=0;i<6;i++)
-      piastra(.024*lato,-.017,.013+i*.019,.055,.008,.006,acciaio).rotation.y=lato*.42;
+  sezione(.068,.034,-.045,.158,nero);
+  for(let i=0;i<3;i++){
+    const z=-.043+i*.051;
+    sezione(.072,.037,z,.044,acciaio);
+    sezione(.073,.038,z,.005,bordo);
   }
-  piastra(0,0,.161,.101,.039,.071,bordo);
-  piastra(0,0,.197,.089,.023,.004,nero);
-  punta.position.z=.2;
+  sezione(.065,.03,.109,.012,bordo);
+  sezione(.059,.023,.121,.092,acciaio);
+  sezione(.059,.023,.214,.005,nero);
+  sezione(.061,.024,.22,.009,bordo,true);
+  punta.position.z=.231;
   ugello.add(punta);
 
   const gruppo=new T.Group(),staccate=[];
@@ -272,9 +286,10 @@ function preparaFarCaress(bones){
       direzione.clone().addScaledVector(UP,-.29).normalize(),k);
     IK.ruota(gomito,wp(polso).sub(wp(gomito)).normalize(),
       target.clone().sub(wp(gomito)).normalize(),k);
-    ugello.position.copy(wp(polso)).lerp(wp(medio),.3);
+    ugello.position.copy(wp(gomito)).lerp(wp(polso),.46);
     ugello.lookAt(target);
-    ugello.translateY(-.079);
+    ugello.translateY(-.118);
+    ugello.translateX(.056);
     ugello.lookAt(target);
     ugello.scale.set(1,1,Math.max(.001,k));
     ugello.visible=true;
