@@ -33,10 +33,6 @@ def half(a): return (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) 
 def rgba(c, al): return np.dstack([c, al]).astype(np.float32)
 import sys; want = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else None
 def do(n): return want is None or n in want
-if do('tavola'):
-    a = load('brina3')[..., :3]; fg = erode(~background(a, .06), 5); c, m = bleed(a, fg, 60); c[m == 0] = (.72, .25, .15); save('tavola', rgba(c, np.ones(m.shape)), q=92)
-if do('ancora'):
-    a = load('brina')[..., :3][675:930, 15:180]; fg = erode(~background(a, .08), 3); c, m = bleed(a, fg, 60); c[m == 0] = (.35, .33, .32); save('ancora', rgba(c, np.ones(m.shape)))
 for n, s, g, t in (('pietra', .62, 1.06, (1, .99, 1.03)), ('selciato', .6, 1.04, (1, .99, 1.04)), ('suolo', .74, 1.0, (.95, 1, 1.03)), ('roccia', .6, 1.05, (.97, 1, 1.05))):
     if do(n): c = seamless(grade(load(n)[..., :3], s, g, t)); save(n, rgba(c, np.ones(c.shape[:2])), q=84)
 for n in ('piante', 'fronde', 'alberi'):
@@ -46,19 +42,8 @@ if do('effetti'):
     a = load('effetti')[..., :3].max(-1); c = np.clip(.45 + a*.6, 0, 1); save('effetti', rgba(np.dstack([c]*3), np.clip((a - .04)*1.5, 0, 1)), True, 88)
 for n in ('lontano',):
     if do(n) and os.path.exists(os.path.join(A, n + '.webp')): save(n, load(n), q=88)
-def piatto(a, r):  # colori stesi: ogni punto prende la media del quadrante più uniforme attorno a sé (i contorni restano netti)
-    I = lambda x: np.pad(x, ((r+1, r), (r+1, r)) + ((0, 0),)*(x.ndim-2), 'edge').astype(np.float64).cumsum(0).cumsum(1); h, w = a.shape[:2]; S1, S2 = I(a), I((a**2).sum(-1)); n = (r+1)**2; best = np.full((h, w), 1e9); out = a.copy()
-    for y in (0, r):
-        for x in (0, r):
-            q = lambda T: T[y+r+1:y+r+1+h, x+r+1:x+r+1+w] - T[y:y+h, x+r+1:x+r+1+w] - T[y+r+1:y+r+1+h, x:x+w] + T[y:y+h, x:x+w]; m = q(S1)/n; v = q(S2)/n - (m**2).sum(-1); k = v < best; best[k] = v[k]; out[k] = m[k]
-    return out.astype(np.float32)
-def netto(a):  # campiture piatte, ma le linee d'inchiostro restano; il lino chiaro diventa più freddo, così non si confonde con la pelle
-    l = np.array([.3, .59, .11], np.float32); p = piatto(a, 3); k = np.clip(((p - a) @ l - .05)/.06, 0, 1)[..., None]; c = grade(p*(1-k) + a*.75*k, 1.25, 1.04); u = c @ l; li = (np.clip((u - .5)/.12, 0, 1)*np.clip((.42 - (c.max(-1) - c.min(-1)))/.12, 0, 1))[..., None]; return c*(1-li) + li*np.clip(u[..., None]*np.array((1.0, .985, .96), np.float32), 0, 1)
-for n in ('ottone', 'sciro', 'scheggia', 'lanternaio', 'spacca', 'tessi', 'campanaro'):
-    if do(n): a = load(n)[..., :3]; a = netto(a) if n == 'scheggia' else a; fg = erode(~background(a, .05), 3); c, m = bleed(a, fg, 90); c[m == 0] = a[fg].mean(0); save(n, rgba(c, np.ones(m.shape)), q=90)
-if do('ottone_v'): save('ottone_v', load('ottone_v'), q=88)
-if do('brina_v'): save('brina_v', load('brina_v', '.png'), q=92)
-if do('scheggia_v'): save('scheggia_v', load('scheggia_v', '.png'), q=92)
+for n in ('lanternaio', 'spacca', 'tessi', 'campanaro'):
+    if do(n): a = load(n)[..., :3]; fg = erode(~background(a, .05), 3); c, m = bleed(a, fg, 90); c[m == 0] = a[fg].mean(0); save(n, rgba(c, np.ones(m.shape)), q=90)
 for n, sa, g, t in (('sale', .95, .84, (1, .96, 1)), ('legno', .85, 1.55, (1.04, .98, .92)), ('tronco', .72, 1.05, (1, .98, 1)), ('sabbia', .7, 1.0, (1, .99, 1.02)), ('soffitto', .75, 1.1, (1, 1, 1.02)), ('ardesia', .85, 1.25, (1, 1, 1)), ('lume', .95, 1.2, (1, 1, 1)), ('fregio', .7, 1.05, (1, .99, 1.02)), ('tegole', .8, 1.05, (1, 1, 1)), ('intonaco', .75, 1.0, (1, 1, 1))):
     if do(n): c = seamless(grade(load(n)[..., :3], sa, g, t)); save(n, rgba(half(c), np.ones((512, 512))), q=88)
 for n in ('vetrata', 'coralli', 'relitti', 'appesi', 'facciate', 'abissali'):

@@ -8,7 +8,7 @@ Porta in bella copia le modifiche di Made in Abyss nella versione principale. Us
 
 - `index.html` avvia ancora Sottomarea. `CLAUDE.md` descrive il progetto originale. Conserva una versione recuperabile dell’originale, compresi i suoi modelli e crediti.
 - `test_abisso/build.cjs` parte dall’index corrente e genera esattamente il contenuto attuale di `prova_abisso.html`. Le differenze sono intenzionali. L’HTML di prova carica script esterni e da solo non basta.
-- Backup verificato file per file in `prove/abisso_pre_opus_20261226_073242.zip`. Contiene entrambe le pagine, js, grafica, test_abisso, docs e Anteprima_materiali. Per ripristinare, estrai in una cartella separata conservando i percorsi.
+- Backup (ora nel tag git `storico-abisso`) verificato file per file in `prove/abisso_pre_opus_20261226_073242.zip`. Contiene entrambe le pagine, js, grafica, test_abisso, docs e Anteprima_materiali. Per ripristinare, estrai in una cartella separata conservando i percorsi.
 
 ## Come integrare
 

@@ -2,7 +2,7 @@
 
 Gioco 3D a ondate (Three.js, script classici, si apre da `index.html`) con Reg, Bondrewd e Faputa di Made in Abyss. Uso personale, non distribuito. Creature, mondo e interfaccia vengono da Sottomarea, il gioco originale da cui è nato.
 
-Versioni recuperabili, come tag git: `sottomarea` (gioco originale con Brina, Madre Ottone, Sciro e Scheggia, e il suo CLAUDE.md) e `prova-abisso` (la prova dei personaggi prima del riordino). Per vederne un file: `git show prova-abisso:test_abisso/cast.js`.
+Versioni recuperabili, come tag git: `sottomarea` (gioco originale con Brina, Madre Ottone, Sciro e Scheggia, e il suo CLAUDE.md) e `prova-abisso` (la prova dei personaggi prima del riordino), `storico-abisso` (le versioni intermedie di quella prova: un commit per ogni vecchio zip di `prove/`). Per vederne un file: `git show prova-abisso:test_abisso/cast.js`.
 
 ## Personaggi
 
@@ -28,7 +28,7 @@ Versioni recuperabili, come tag git: `sottomarea` (gioco originale con Brina, Ma
 - `grafica/js/edifici.js`: superficie degli edifici rompibili. Collisioni e scavo restano su celle da 2 unità; la forma visibile è un campo continuo a 4 campioni per cella (`Edifici.forma`). Tipi: 1 roccia, 2 pietra, 3 sale, 4 legno, 5 corallo, 6 fregio, 7 tegole, 8 intonaco (nell'arena `VT` in `stile.js` li traduce dai tipi dei blocchi). `Crolli`: i pezzi senza appoggio cadono interi e si frantumano. Le tegole si reggono anche in diagonale (`DG`).
 - `js/comandi.js`: `Input` (tastiera, mouse, controller) e pannello `Comandi`. Azioni in `AZIONI`, salvate in `sottomarea_comandi`. Nei testi a schermo scrivere `{azione}` e passarli a `Input.testo`, mai il nome di un tasto.
 - `js/oggetti.js`: `Massi` (blocchi posati o lanciati che tornano nel mondo con `World.posa`; `World.restore`/`Esplora.ripara` li tolgono).
-- `grafica/blender/`: sorgenti dei modelli di Sottomarea. Il gioco usa ancora le creature: `blender -b --factory-startup -P grafica/blender/creature.py -- <lanternaio|spacca|tessi|campanaro>`, scrive in `grafica/js/`. I personaggi originali (`brina.py`, `ottone.py`, `sciro.py`, `scheggia.py`, `testa.py` e i relativi file in `grafica/js/`) sono conservati ma non caricati; le istruzioni sono nel CLAUDE.md del tag `sottomarea`.
+- `grafica/blender/`: sorgenti dei modelli di Sottomarea. Il gioco usa ancora le creature: `blender -b --factory-startup -P grafica/blender/creature.py -- <lanternaio|spacca|tessi|campanaro>`, scrive in `grafica/js/`. I personaggi originali, con sorgenti, tavole e volti, sono solo nel tag `sottomarea`.
 - `grafica/arte/`: tavole dipinte. `prepara.py -- <nomi>` le ripulisce, `node grafica/impacchetta.js` le incorpora.
 - `prove/prova.js`: strumenti di prova da caricare a mano nella pagina (`nuova`, `vai`, `foto`, `pilota`; per Esplora `entra(id, mondo)`, `scena`; `vetrina` mostra i modelli di forme.js). Non fa parte del gioco.
 - `node prove/controlli.mjs [nomi]`: controlli automatici sul gioco vero, in un Edge senza finestra (circa mezzo minuto). Uno script per argomento in `prove/controlli/`. Da lanciare dopo ogni modifica a personaggi, comandi o telecamera.
