@@ -261,7 +261,16 @@ function preparaFarCaress(bones){
   const gruppo=new T.Group(),staccate=[];
   let rete=membranaCaress(),attiva;
   const filo=new T.Mesh(new T.CylinderGeometry(.018,.011,1,8),nero);
-  gruppo.add(ugello,filo,rete);
+  gruppo.add(filo,rete);
+  // Stesso giunto usato dai vertici del bracciale nel GLB.
+  const bracciale=bones.get('twist elbow right 2');
+  bracciale.add(ugello);
+  ugello.position.set(0,.085,-.196);
+  ugello.rotation.x=-Math.PI/2;
+  ugello.visible=false;
+  const supporto=new T.Mesh(new T.BoxGeometry(.098,.067,.112),acciaio);
+  supporto.position.set(0,-.053,.019);
+  ugello.add(supporto);
   function stacca(r){
     rete.stendi(r,r.pos,1);
     rete.visible=true;
@@ -286,12 +295,7 @@ function preparaFarCaress(bones){
       direzione.clone().addScaledVector(UP,-.29).normalize(),k);
     IK.ruota(gomito,wp(polso).sub(wp(gomito)).normalize(),
       target.clone().sub(wp(gomito)).normalize(),k);
-    ugello.position.copy(wp(gomito)).lerp(wp(polso),.46);
-    ugello.lookAt(target);
-    ugello.translateY(-.118);
-    ugello.translateX(.056);
-    ugello.lookAt(target);
-    ugello.scale.set(1,1,Math.max(.001,k));
+    ugello.scale.set(1.85,1.85,1.85*Math.max(.001,k));
     ugello.visible=true;
     const origine=wp(punta);
     passoFarCaress(p,dt,origine);
@@ -312,6 +316,8 @@ function preparaFarCaress(bones){
   function dispose(){
     if(attiva)liberaCaress(attiva);
     for(const s of staccate)liberaCaress(s.r);
+    ugello.removeFromParent();
+    ugello.traverse(m=>{if(m.isMesh)m.geometry.dispose()});
     gruppo.removeFromParent();
     gruppo.traverse(m=>{if(m.isMesh)m.geometry.dispose()});
     for(const m of [acciaio,nero,bordo,rete.material,...staccate.map(s=>s.mesh.material)])m.dispose();
