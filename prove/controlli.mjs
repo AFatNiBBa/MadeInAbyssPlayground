@@ -66,9 +66,10 @@ async function esegui(nome, porta) {
 
 const scelti = process.argv.slice(2);
 const nomi = scelti.length ? scelti : fs.readdirSync(CARTELLA).map(f => path.parse(f).name).filter(n => n !== 'comuni');
+const PORTA = 9400 + process.pid % 2000 * 10; // porte diverse a ogni lancio: due serie insieme non si disturbano
 await Promise.all(nomi.map(async (nome, i) => {
   try {
-    const esiti = await esegui(nome, 9400 + i);
+    const esiti = await esegui(nome, PORTA + i);
     console.log(`OK ${nome}\n` + esiti.map(e => '   ' + e).join('\n'));
   } catch (e) {
     console.log(`ERRORE ${nome}\n   ${e.message}`);
