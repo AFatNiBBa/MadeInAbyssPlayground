@@ -323,6 +323,28 @@ async function avviaAbisso() {
   Chain = CavoReg;
   installaLegatura(Player.prototype);
   installaVincoloCaress();
+  const foto=document.getElementById('foto');
+  function mostraFoto(on){
+    foto.checked=on;
+    document.body.classList.toggle('foto',on);
+    if(on)foto.blur();
+  }
+  foto.onchange=()=>mostraFoto(foto.checked);
+  window.addEventListener('keydown',ev=>{
+    if(!foto.checked)return;
+    ev.stopImmediatePropagation();
+    if(ev.code==='Escape')mostraFoto(false);
+  },true);
+  window.addEventListener('mousedown',ev=>{
+    if(!foto.checked)return;
+    ev.stopImmediatePropagation();
+    mostraFoto(false);
+  },true);
+  const riprendiFoto=Game.resume;
+  Game.resume=function(...args){
+    if(foto.checked){mostraFoto(false);return;}
+    return riprendiFoto.apply(this,args);
+  };
   installaContattoReg(Player.prototype);
   const dispose = Player.prototype.dispose;
   Player.prototype.dispose = function(){
