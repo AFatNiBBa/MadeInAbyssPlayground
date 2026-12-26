@@ -173,8 +173,8 @@ function membranaCaress(){
         float masque=smoothstep(-aa,aa,d);
         vec3 n=normalize(cross(dFdx(v),dFdy(v)));
         float eclat=pow(abs(dot(n,normalize(vec3(.4,.8,.25)))),6.);
-        vec3 c=vec3(.086,.065,.104)+vec3(.104,.082,.125)*eclat;
-        c+=vec3(.165,.127,.156)*exp(-abs(d-.045)*19.);
+        vec3 c=vec3(.034,.024,.044)+vec3(.062,.047,.081)*eclat;
+        c+=vec3(.105,.078,.108)*exp(-abs(d-.045)*19.);
         if(masque<.03)discard;
         gl_FragColor=vec4(c,masque*opacita);
       }`
