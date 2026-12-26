@@ -48,12 +48,11 @@ function auraDorata(mesh,sfera){
           float orologio=t;
           float forza=smoothstep(.01,.22,r1);
         #endif
-        float fascia=1.-smoothstep(.004,.028,abs(d));
-        float bagliore=1.-smoothstep(.0,.10,abs(d));
+        float bagliore=exp(-abs(d)*34.)*(1.-smoothstep(.065,.098,abs(d)));
         float guizzo=.93+.07*sin(orologio*8.+ray.y*35.+ray.x*19.);
-        vec3 oro=mix(vec3(1.,.43,.045),vec3(1.,.95,.36),fascia);
-        float alfa=(.62*fascia+.43*bagliore*bagliore)*forza*guizzo;
-        gl_FragColor=vec4(oro,min(alfa,.97));
+        vec3 oro=mix(vec3(1.,.47,.07),vec3(1.,.93,.32),bagliore);
+        float alfa=.68*bagliore*forza*guizzo;
+        gl_FragColor=vec4(oro,alfa);
       }`
   });
   const alone=new THREE.Mesh(mesh.geometry,m);
