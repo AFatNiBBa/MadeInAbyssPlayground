@@ -2,7 +2,7 @@
      npm run unico                                (compila e costruisce)
      node prove/costruisci.mjs [uscita.html]      (predefinita: dist/abisso.html, dal codice già compilato in build/)
    Three.js viene scaricato dagli stessi indirizzi usati da index.html e incorporato con i suoi moduli.
-   Le parti sono compresse (gzip, senza perdita) e si aprono all'avvio: il file resta sotto i 30 MB. */
+   Le parti sono compresse (gzip, senza perdita) e si aprono all'avvio: il file pesa circa 34 MB. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';

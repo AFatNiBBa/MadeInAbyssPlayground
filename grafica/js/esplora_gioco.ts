@@ -29,9 +29,16 @@ Object.assign(Esplora, {
   async inizia(nuovo) {
     if (this.avvio) return; this.avvio = true; try { await this.entra(nuovo); } finally { this.avvio = false; }
   },
+  // quattro tane vicine alle correnti, lontane fra loro, ospitano uno Splitjaw
+  nidi() {
+    if (this.tane.some(t => t.k.includes('split'))) return;
+    const lontananza = (t: Tana) => Math.min(...this.correnti.map(q => Math.hypot(t.p.x - q.x, t.p.z - q.z) + 5 * Math.abs(t.p.y - q.y))), scelte: Tana[] = [];
+    for (const t of [...this.tane].sort((a, b) => lontananza(a) - lontananza(b))) if (scelte.length < 4 && scelte.every(s => s.p.distanceTo(t.p) >= 85)) scelte.push(t);
+    for (const t of scelte) t.k = ['split'];
+  },
   async entra(nuovo) {
     Snd.init(); if (!this.pronto) { const l = document.createElement('div'); l.id = 'load'; l.style.zIndex = '9'; document.body.appendChild(l); try { await this.costruisci(t => l.textContent = t); } catch (e) { console.error(e); l.textContent = 'Il mondo non si è formato: ' + (e as Error).message; return; } l.remove(); }
-    this.dati = nuovo ? this.vuoto() : Object.assign(this.vuoto(), store.get(this.chiave, {})); Game.clean(); World.usa(false); Esplora = this; World.usa(true); this.ripara(); G.player.dispose(); const P = G.player = Player.crea(Game.sel); Game.wave = 0; Game.clear = true; G.kills = 0; this.tane.forEach(t => { t.fine = Allenamento.manichini ? Infinity : 0; t.e = null; });
+    this.dati = nuovo ? this.vuoto() : Object.assign(this.vuoto(), store.get(this.chiave, {})); Game.clean(); World.usa(false); Esplora = this; World.usa(true); this.ripara(); G.player.dispose(); const P = G.player = Player.crea(Game.sel); Game.wave = 0; Game.clear = true; G.kills = 0; this.nidi(); this.tane.forEach(t => { t.fine = Allenamento.manichini ? Infinity : 0; t.e = null; });
     this.lanterne.forEach((q, i) => { q.on = false; q.b.material = this.spento; q.s.visible = false; if (this.dati.lum.includes(i)) this.pieno(i); }); this.perle.forEach((q, i) => q.m.visible = !this.dati.per.includes(i)); for (const i of this.dati.pot) UPG[i]?.base(P.m, P); P.hp = P.maxhp;
     G.state = 'play'; UI.show('hud'); UI.skills(); this.portaA(this.dati.qui); this.zq = -2; Input.edge = {}; Input.k = {}; Input.grab(); UI.banner(this.nome, Input.testo(`Accendi le ${this.Z.length === 12 ? 'dodici' : 'dieci'} lanterne. {mappa} apre la mappa`)); this.salva();
   },

@@ -417,6 +417,7 @@ interface Mondo {
   pieno(i: number): void;
   inizia(nuovo: boolean): Promise<void>;
   entra(nuovo: boolean): Promise<void>;
+  nidi(): void;
   portaA(i: number): void;
   cade(): void;
   livelloDi(y: number): number;

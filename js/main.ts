@@ -33,7 +33,7 @@ const Game = {
     if (Duello.attivo) { this.queue = []; this.wave = 1; this.clear = true; UI.banner('Duello', Duello.nome); return; }
     if (Allenamento.manichini) { this.queue = []; this.wave = 0; this.clear = true; return; }
     const n = ++this.wave, q: string[] = []; if (n % 5 === 0) { q.push('cam'); for (let i = 0; i < n / 5 - 1; i++) q.push('lan', 'tes'); UI.banner('Il Campanaro', `Ondata ${n}`); }
-    else { const add = (k: string, c: number) => { for (let i = 0; i < c; i++) q.push(k); }; add('tes', n === 1 ? 2 : 1 + Math.floor(n * .6)); add('lan', 1 + Math.floor(n * .55)); add('spa', n < 2 ? 0 : Math.floor((n + 2) / 3)); q.sort(() => Math.random() - .5); UI.banner(`Ondata ${n}`, pick(['La marea si agita', 'Qualcosa si muove tra le rovine', 'I rintocchi si avvicinano', 'Tieni il fiato'])); }
+    else { const add = (k: string, c: number) => { for (let i = 0; i < c; i++) q.push(k); }; add('tes', n === 1 ? 2 : 1 + Math.floor(n * .6)); add('lan', 1 + Math.floor(n * .55)); add('spa', n < 2 ? 0 : Math.floor((n + 2) / 3)); q.sort(() => Math.random() - .5); if (n === 1 || n % 2 === 0) { q.splice(q.indexOf('tes'), 1); q.unshift('split'); } UI.banner(`Ondata ${n}`, pick(['La marea si agita', 'Qualcosa si muove tra le rovine', 'I rintocchi si avvicinano', 'Tieni il fiato'])); }
     this.queue = q; this.spT = 1.8; this.clear = false; Snd.play('wave');
   },
   posto() { let p, i = 0; do { const a = rand(TAU), r = rand(16, 30); p = V(G.player.pos.x + Math.cos(a) * r, 0, G.player.pos.z + Math.sin(a) * r); } while (++i < 80 && (Math.hypot(p.x, p.z) > World.R - 6 || World.box({ pos: p, hw: 1.7, h: 3 }))); if (i >= 80) p.set(0, 0, 0); return p; },
