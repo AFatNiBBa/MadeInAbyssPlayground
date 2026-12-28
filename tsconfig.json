@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "moduleDetection": "legacy",
+    "types": ["three"],
+    "rootDir": ".",
+    "outDir": "build",
+    "strict": true,
+    "strictNullChecks": false,
+    "skipLibCheck": true,
+    "useDefineForClassFields": false
+  },
+  "include": ["tipi/*.d.ts", "js/*.ts", "grafica/js/*.ts", "personaggi/**/*.ts"]
+}

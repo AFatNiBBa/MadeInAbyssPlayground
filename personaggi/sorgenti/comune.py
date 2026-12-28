@@ -2,20 +2,20 @@
 
 Si lanciano dalla radice del progetto, per esempio:
   blender -b --factory-startup -P personaggi/sorgenti/export.py
-I .blend originali scaricati da Sketchfab si leggono da ~/Downloads/models e non vanno modificati.
+I .blend originali scaricati da Sketchfab stanno in blend/, qui accanto, e non vanno modificati.
 Con USCITA=<cartella> i file generati finiscono lì invece che nel gioco.
 """
 import json, base64, os, pathlib
 import bpy
 
-ORIGINALI = pathlib.Path.home() / 'Downloads/models'
-PERSONAGGI = pathlib.Path(__file__).resolve().parent.parent
+ORIGINALI = pathlib.Path(__file__).resolve().parent / 'blend'
+PERSONAGGI = ORIGINALI.parent.parent
 USCITA = pathlib.Path(os.environ.get('USCITA') or PERSONAGGI)
-BLEND = {'reg': 'reg-made-in-abyss-highpoly', 'bondrewd': 'bondrewd', 'faputa': 'faputa-made-in-abyss-animatable'}
+BLEND = ('reg', 'bondrewd', 'faputa')
 TESTA = '(window.MODELLI_3D||(window.MODELLI_3D={})).'
 
 def apri(nome):
-    bpy.ops.wm.open_mainfile(filepath=str(ORIGINALI / (BLEND[nome] + '.blend')), use_scripts=False)
+    bpy.ops.wm.open_mainfile(filepath=str(ORIGINALI / f'{nome}.blend'), use_scripts=False)
 
 def scrivi(percorso, testo):
     percorso.parent.mkdir(parents=True, exist_ok=True)

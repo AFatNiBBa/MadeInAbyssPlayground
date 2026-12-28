@@ -1,0 +1,16 @@
+{
+  "name": "abisso",
+  "private": true,
+  "description": "Gioco 3D a ondate. Progetto di fan non commerciale.",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "prova": "tsc && node prove/controlli.mjs",
+    "unico": "tsc && node prove/costruisci.mjs"
+  },
+  "devDependencies": {
+    "@types/three": "0.170.0",
+    "typescript": "7.1.2"
+  }
+}

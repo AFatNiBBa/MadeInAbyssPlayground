@@ -6,7 +6,14 @@ Gioco 3D a ondate, con una modalità esplorativa, fatto con Three.js. È un prog
 
 ## Avvio
 
-Aprire `index.html` nel browser. Serve la connessione, perché Three.js viene caricato da jsDelivr.
+Con Node installato:
+
+```
+npm install
+npm run build
+```
+
+Poi aprire `index.html` nel browser. Serve la connessione, perché Three.js viene caricato da jsDelivr. `npm run unico` crea invece `dist/abisso.html`, un unico file che funziona senza rete.
 
 ## Cosa viene da dove
 
@@ -18,7 +25,7 @@ Aprire `index.html` nel browser. Serve la connessione, perché Three.js viene ca
 | Modello di Faputa | [kopsinz, su Sketchfab](https://sketchfab.com/3d-models/faputa-made-in-abyss-animatable-bf23cc901cad47e18bb12bfa2d4a37a7) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Three.js | [three.js](https://github.com/mrdoob/three.js) | MIT |
 
-I modelli sono stati modificati: materiali e animazioni adattati al gioco, avambracci di Reg rifatti.
+I modelli usati dal gioco sono stati modificati: materiali e animazioni adattati al gioco, avambracci di Reg rifatti. Gli originali, solo rinominati, sono in `personaggi/sorgenti/blend/`.
 
 ## Uso
 
