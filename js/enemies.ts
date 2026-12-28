@@ -6,6 +6,8 @@ class Enemy {
   ferma: number; showT: number; glowT: number; n: number; sal: number; side: number; avoid: number; name: string; st: string; build: () => Rig;
   pos: V3; vel: V3; mark: V3; av: V3; rig: Rig; vincolo: Vincolo | null; bar: HTMLDivElement; hitN: V3 | null; tana: Tana;
   free?(): void; // toglie ciò che la creatura lascia nel mondo
+  // dove nasce, a partire dal punto scelto per l'ondata
+  static ingresso(p: V3, lv: number) { return p; }
   // ogni creatura decide (ai) e si muove (anim) a modo suo
   ai(dt: number) { }
   anim(dt: number) { }
@@ -14,14 +16,17 @@ class Enemy {
     FX.puff(p, 14, 0xb8e8e0, 6, 1.4); FX.arc(this.center(), G.camera.quaternion, .5, 0x90ffe8, .5, true, 4); this.bar = document.createElement('div'); this.bar.className = 'ebar'; this.bar.innerHTML = '<i></i>'; if (!this.boss) document.getElementById('nums').appendChild(this.bar);
   }
   center() { return V(this.pos.x, this.pos.y + this.hc, this.pos.z); }
+  bersaglio(p: V3) { return this.center(); } // punto da colpire arrivando da p: il centro, salvo corpi lunghi
   near(p: V3) { const c = this.center(), d = p.clone().sub(c), L = d.length(); return L < .01 ? c : c.add(d.multiplyScalar(Math.min(1, this.radius * .8 / L))); }
   stagger(t: number) { if (this.boss) t *= .2; this.stT = Math.max(this.stT, t); if (t > .3 && !this.boss) { this.st = 'idle'; this.t = .5; } }
   mod(d: number, o: OpzioniColpo) { return d; }
+  sposta(dt: number) { World.move(this, dt); }
+  impegnato() { return false; } // sta facendo qualcosa che lo tiene lontano: non va riportato vicino al giocatore
   // un passo di gioco: vincolo = presa che lo trattiene (Far Caress), poi il cavo di Reg
   passo(dt: number) { const v = this.vincolo; v?.prima(dt); this.update(dt); if (this.dead) return; v?.dopo(); G.player.seguiNemico(this, dt); }
-  dissolvi() { this.hp = 0; this.die(); }
+  dissolvi() { if (Duello.immortali) return; this.hp = 0; this.die(); }
   hit(dmg: number, o: OpzioniColpo = {}) {
-    if (this.dead || this.born < .3) return 0; const p = o.at || this.near(o.from || this.center()); dmg = this.mod(dmg, o); this.hp -= dmg; this.fl = .1; this.showT = 3; if (o.bleed) this.bleedT = o.bleed; if (o.burn) this.burnT = o.burn;
+    if (this.dead || this.born < .3) return 0; const p = o.at || this.near(o.from || this.center()); dmg = this.mod(dmg, o); if (!Duello.immortali) this.hp -= dmg; this.fl = .1; this.showT = 3; if (o.bleed) this.bleedT = o.bleed; if (o.burn) this.burnT = o.burn;
     if (!o.dot) { const c = o.color || G.player.def.color; o.tick ? (FX.sprite(p, 1.7, c, .1), FX.burst(p, 4, c, 7)) : FX.hit(p, o.crit ? 0xffffff : c, o.heavy); if (o.knock && !this.boss) { const d = o.dir ? o.dir.clone() : this.center().sub(o.from); d.y = 0; d.normalize(); this.vel.addScaledVector(d, o.knock * (this.heavyW ? .3 : 1)); if (o.up) this.vel.y += o.up * (this.heavyW ? .3 : 1); } if (!o.tick && !this.heavyW) this.stT = Math.max(this.stT, o.heavy ? .5 : .22); }
     FX.number(p, Math.round(dmg), o.crit ? 'crit' : o.dot ? 'dot' : dmg > 28 ? 'big' : ''); if (this.hp <= 0) this.die(); return dmg;
   }
@@ -40,10 +45,10 @@ class Enemy {
     this.born += dt; this.fl -= dt; this.showT = (this.showT || 0) - dt; this.dt0 += dt; if (this.dt0 > .5) { this.dt0 = 0; if (this.bleedT > 0) { this.bleedT -= .5; this.hit(3.5 * G.player.m.dmg, { dot: true }); FX.burst(this.center(), 5, 0xff5070, 4); } if (!this.dead && this.burnT > 0) { this.burnT -= .5; this.hit(4.5 * G.player.m.dmg, { dot: true }); FX.burst(this.center(), 8, 0xff8030, 4, { grav: -6 }); } if (this.dead) return; }
     const bloccato = this.bloccoT > 0; if (bloccato) this.bloccoT -= dt;
     if (this.thrown > 0) {
-      this.thrown -= dt; const v = this.vel.clone(); World.move(this, dt); this.rig.root.rotation.x += dt * 14; FX.glow.emit(this.center(), V(), .35, .6, this.color); const o = G.enemies.find(e => e !== this && !e.dead && e.center().distanceTo(this.center()) < e.radius + this.radius); if (o || this.hitN || (this.ground && v.y < 1) || this.thrown <= 0) { this.thrown = 0; this.rig.root.rotation.x = 0; const c = this.center(); FX.hit(c, 0xffc080, true); FX.ground(this.pos, 1, 0xffc080, .4, 4); G.shake(.6); G.stop(.08); Snd.play('heavy'); for (const e of [...G.enemies]) if (!e.dead && (e === this || e.center().distanceTo(c) < 3.8 + e.radius)) G.player.deal(e, e === this ? 38 : 46, { heavy: true, knock: 10, from: c }); if (!this.dead) this.vel.multiplyScalar(-.15); }
+      this.thrown -= dt; const v = this.vel.clone(); this.sposta(dt); this.rig.root.rotation.x += dt * 14; FX.glow.emit(this.center(), V(), .35, .6, this.color); const o = G.enemies.find(e => e !== this && !e.dead && e.center().distanceTo(this.center()) < e.radius + this.radius); if (o || this.hitN || (this.ground && v.y < 1) || this.thrown <= 0) { this.thrown = 0; this.rig.root.rotation.x = 0; const c = this.center(); FX.hit(c, 0xffc080, true); FX.ground(this.pos, 1, 0xffc080, .4, 4); G.shake(.6); G.stop(.08); Snd.play('heavy'); for (const e of [...G.enemies]) if (!e.dead && (e === this || e.center().distanceTo(c) < 3.8 + e.radius)) G.player.deal(e, e === this ? 38 : 46, { heavy: true, knock: 10, from: c }); if (!this.dead) this.vel.multiplyScalar(-.15); }
     } else {
       this.rig.root.rotation.z = 0; const stop = bloccato || this.stT > 0; this.stT -= dt; if (this.born > .5 && G.player.hp > 0) { if (!stop || (this.boss && this.stT <= 0)) this.ai(bloccato ? dt * .35 : dt); else { this.vel.x = damp(this.vel.x, 0, 5, dt); this.vel.z = damp(this.vel.z, 0, 5, dt); if (this.fly) this.vel.y = damp(this.vel.y, bloccato && !this.boss ? -6 : 0, 5, dt); } }
-      if (!this.fly) this.vel.y -= this.grav * dt; if (this.ghost) this.pos.addScaledVector(this.vel, dt); else World.move(this, dt);
+      if (!this.fly) this.vel.y -= this.grav * dt; if (this.ghost) this.pos.addScaledVector(this.vel, dt); else this.sposta(dt);
     }
     this.speed = Math.hypot(this.vel.x, this.vel.z); this.rig.root.position.copy(this.pos); this.rig.root.rotation.y = this.yaw; this.rig.root.scale.setScalar(smooth(0, .5, this.born) * (this.size || 1)); this.rig.flash(this.fl > 0 ? .85 : this.glowT > 0 ? .45 : 0, this.fl > 0 ? 0xffffff : 0xff6030); this.glowT = (this.glowT || 0) - dt; this.anim(dt);
     if (!this.boss) { const v = this.center().add(V(0, this.radius + .9, 0)).project(G.camera), s = this.showT > 0 && v.z < 1; this.bar.style.opacity = s ? '1' : '0'; if (s) { this.bar.style.transform = `translate(${(v.x + 1) * innerWidth / 2 - 32}px,${(1 - v.y) * innerHeight / 2}px)`; (this.bar.firstChild as HTMLElement).style.width = this.hp / this.maxhp * 100 + '%'; } }
@@ -127,4 +132,4 @@ class Campanaro extends Enemy {
   pickA() { const o = ['toll', 'dive', 'blast', ...(this.phase > 1 ? ['rain'] : [])].filter(a => a !== this.lastA), a = this.lastA = pick(o); if (a === 'dive') { this.n = this.phase; this.startDive(); } else { this.st = a; this.n = { toll: 2 + this.phase, blast: 3 + this.phase, rain: 16 + this.phase * 7 }[a as 'toll' | 'blast' | 'rain']; this.t = a === 'rain' ? .9 : 1.1; } }
   anim(dt: number) { const R = this.rig, d = this.st === 'dive', w = G.time * (d ? 5 : 2.1); for (const { s, L } of R.wing) L.forEach((g, i) => g.rotation.z = s * (Math.sin(w - i * .65) * (d ? .1 : .24) + (d ? -.1 : 0))); R.tail.forEach((g, i) => { g.rotation.y = Math.sin(G.time * 1.9 - i * .5) * .17; g.rotation.x = Math.cos(G.time * 1.4 - i * .4) * .07; }); this.ring = Math.max(0, (this.ring || 0) - dt); R.bell.rotation.x = Math.sin(G.time * (this.ring ? 14 : 1.7)) * (this.ring ? .5 : .12); R.root.rotation.x = damp(R.root.rotation.x, clamp(-this.vel.y * .025, -.6, .6), 5, dt); }
 }
-const KIND: Dizionario<new (p: V3, lv: number) => Enemy> = { lan: Lanternaio, spa: Spaccachiglia, tes: Tessisale, cam: Campanaro };
+const KIND: Dizionario<{ new (p: V3, lv: number): Enemy; ingresso(p: V3, lv: number): V3 }> = { lan: Lanternaio, spa: Spaccachiglia, tes: Tessisale, cam: Campanaro };

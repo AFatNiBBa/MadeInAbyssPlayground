@@ -4,7 +4,7 @@ const CHARS = {} as Dizionario<SchedaPersonaggio>; // schede dei personaggi, nel
 
 class Player {
   held?: MassoInMano | null; blade: number; wf: V3; // solo di alcuni personaggi
-  id: string; mode: string; def: SchedaPersonaggio; rig: Corpo3D; pos: V3; vel: V3; vp: V3; dashD: V3; wn: V3; hw: number; h: number; hp: number;
+  id: string; mode: string; def: SchedaPersonaggio; rig: Rig; pos: V3; vel: V3; vp: V3; dashD: V3; wn: V3; hw: number; h: number; hp: number;
   maxhp: number; en: number; jumps: number; tick: number; comboT: number; combo: number; dashT: number; inv: number; phase: number; face: number;
   lunge: number; slowed: number; stickT: number; aimT: number; airT: number; hurtT: number; wB: number; cooling: number; lastS: number; sal: number;
   m: Potenza; cd: Dizionario<number>; atk: Attacco | null; beamA: MagliaShader; beamB: MagliaShader; ground: boolean; wW: boolean; gallop: boolean;
@@ -50,6 +50,9 @@ class Player {
   applicaPosa(P: Posa, dt: number, ritmo: number, quad: boolean) { this.rig.pose(P, dt, ritmo); }
   dopoPosa(dt: number) { }
   assetto(dt: number, up: V3, f: V3, p: V3) { }                   // corregge orientamento e appoggio del corpo
+  sposta(dt: number) { World.move(this, dt); }                   // spostamento con le collisioni
+  sollevabile() { return this.hp > 0 && ['norm', 'swing'].includes(this.mode); } // se le correnti ascensionali lo portano in alto
+  disponibile(mossa: string) { return true; }                   // false spegne la casella della mossa
 
   dispose() {
     for (const o of [this.rig.root, this.beamA, this.beamB]) if (o) G.scene.remove(o);
@@ -112,7 +115,7 @@ class Player {
   area(c: V3, r: number, dmg: number, o: OpzioniColpo = {}) {
     let n = 0;
     for (const e of [...G.enemies]) {
-      if (e.dead || this.ignora(e) || e.center().distanceTo(c) >= r + e.radius) continue;
+      if (e.dead || this.ignora(e) || e.bersaglio(c).distanceTo(c) >= r + e.radius) continue;
       this.deal(e, dmg, { at: e.near(c), ...o });
       n++;
     }
@@ -140,7 +143,7 @@ class Player {
       }
       return false;
     }
-    this.hp -= dmg;
+    if (!Duello.immortali) this.hp -= dmg;
     this.inv = .55;
     this.hurtT = .3;
     G.shake(.6);
@@ -201,7 +204,7 @@ class Player {
     else if (!this.muovi(dt, dir, mag, sp, I)) this.cammina(dt, dir, mag, sp, I);
 
     const terra = this.ground, fall = this.vel.y, salta = I.pJump || this.airT >= 1;
-    if (this.mode !== 'ride') World.move(this, dt); else this.ground = false;
+    if (this.mode !== 'ride') this.sposta(dt); else this.ground = false;
     if (this.ground) {
       if (!terra && fall < -12) this.atterra();
       this.jumps = 2;
@@ -406,7 +409,7 @@ const Shots = {
   update(dt) {
     G.shots = G.shots.filter(s => {
       s.t += dt; if (s.grav) s.vel.y -= s.grav * dt; const L = s.vel.length() * dt, n = Math.max(1, Math.ceil(L / .7)); let end = s.t > s.life, e = null;
-      for (let i = 0; i < n && !end; i++) { s.pos.addScaledVector(s.vel, dt / n); if (s.own === 'p') { e = G.enemies.find(e => !e.dead && e.center().distanceTo(s.pos) < e.radius + s.r); } else if (G.player.hp > 0 && G.player.center().distanceTo(s.pos) < s.r + .8) e = G.player; if (e || s.pos.y < .1 || (World.solid(s.pos.x, s.pos.y, s.pos.z) && s.t > .04)) end = true; }
+      for (let i = 0; i < n && !end; i++) { s.pos.addScaledVector(s.vel, dt / n); if (s.own === 'p') { e = G.enemies.find(e => !e.dead && e.bersaglio(s.pos).distanceTo(s.pos) < e.radius + s.r); } else if (G.player.hp > 0 && G.player.center().distanceTo(s.pos) < s.r + .8) e = G.player; if (e || s.pos.y < .1 || (World.solid(s.pos.x, s.pos.y, s.pos.z) && s.t > .04)) end = true; }
       s.mesh.position.copy(s.pos); if (s.look) { s.mesh.quaternion.setFromUnitVectors(V(0, 0, 1), s.vel.clone().normalize()); if (s.roll) s.mesh.rotateZ(s.t * s.roll); } else if (s.spin) { s.mesh.rotation.x += s.spin * dt; s.mesh.rotation.z += s.spin * .6 * dt; } if (s.trail) FX.glow.emit(s.pos, V(), .3, .4, s.trail); if (end) { s.hit?.(s.pos.clone(), e, s.vel); if (!s.resta) G.scene.remove(s.mesh); } return !end;
     });
     G.rings = G.rings.filter(r => { r.r += r.v * dt; const p = G.player, d = Math.hypot(p.pos.x - r.p.x, p.pos.z - r.p.z); r.m.scale.set(r.r, r.r, 2.2 + r.r * .02); r.m.material.opacity = 1 - r.r / r.max; if (!r.done && Math.abs(d - r.r) < 1 && Math.abs(p.pos.y - r.p.y) < 1.3) { r.done = true; p.hurt(r.dmg, r.p); } if (r.r > r.max) { G.scene.remove(r.m); return false; } return true; });

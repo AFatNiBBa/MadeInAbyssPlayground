@@ -47,13 +47,17 @@ class Corpo3D extends Rig {
     gruppo.traverse(o => { if ((o as THREE.Bone).isBone) m.set(o.userData.name || o.name, o as THREE.Bone); });
     return m;
   }
-  static async carica(M: ModelloCaricato) {
+  static async leggi(id: string) {
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-    const { clone } = await import('three/addons/utils/SkeletonUtils.js');
-    const [direzioni, dati] = MODELLI_3D[M.id];
-    delete MODELLI_3D[M.id];
+    const [direzioni, dati] = MODELLI_3D[id];
+    delete MODELLI_3D[id];
     const glb = typeof dati === 'string' ? Uint8Array.from(atob(dati), c => c.charCodeAt(0)).buffer : dati; // già binario nella versione in un unico file
     const { scene } = await new GLTFLoader().parseAsync(glb, '');
+    return { scene, direzioni };
+  }
+  static async carica(M: ModelloCaricato) {
+    const { clone } = await import('three/addons/utils/SkeletonUtils.js');
+    const { scene, direzioni } = await this.leggi(M.id);
     const ossa = this.ossa(scene), punto = (n: string) => ossa.get(n).getWorldPosition(V());
     M.sistema?.(scene, ossa, punto);
     scene.updateMatrixWorld(true);

@@ -255,7 +255,7 @@ interface Partita {
   start(): void;
   next(): void;
   posto(): V3;
-  spawn(k: string): Enemy;
+  spawn(k: string): Enemy | null;
   orb(p: V3): void;
   update(dt: number): void;
   upgrade(): void;
@@ -316,6 +316,20 @@ interface ModoAllenamento {
   istantaneo: boolean;
   attesa: number;
   per: Player;
+}
+
+interface GestioneDuello {
+  init(): void;
+  imposta(specie: string | null): void;
+  update(dt: number): void;
+  stato(): string;
+  readonly attivo: boolean;
+  readonly immortali: boolean; // nessuno dei due perde vita
+  readonly nome: string;
+  specie: string | null;
+  infinita: boolean;
+  attesa: number; // prima che arrivi il prossimo avversario
+  scelta: HTMLSelectElement;
 }
 
 interface Zone {
