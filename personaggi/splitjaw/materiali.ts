@@ -4,7 +4,7 @@ type Ombreggiatore = Parameters<THREE.Material['onBeforeCompile']>[0];
 const PelleSplitjaw = {
   // prima parola del nome del materiale -> tinta e rugosità (.83 se non indicata); gli altri tengono i colori dei vertici
   TINTE: {
-    Scaglie: [0x464962, .53], Carminio: [0xb22c51, .38], Lingua: [0x89594b, .44], Mucosa: [0x756e64, .53], Faringe: [0x756e64, .68],
+    Scaglie: [0x464962, .53], Carminio: [0xb22c51, .38], Lingua: [0x89594b, .44], Mucosa: [0xffffff, .53], Faringe: [0xffffff, .68],
     Smalto: [0xe9ddb1, .31], Iride: [0xe37b7a], Ossidiana: [0x130918], Setole: [0xfff0d7], Derma: [0xffffff], Avorio: [0xffffff]
   } as Dizionario<[tinta: number, rugosita?: number]>,
 
@@ -14,7 +14,7 @@ const PelleSplitjaw = {
     m.roughness = rugosita;
     m.metalness = 0;
     m.side = THREE.DoubleSide;
-    if (tipo === 'Mucosa') m.emissive.copy(m.color).multiplyScalar(.25); // la bocca aperta resta leggibile in ombra
+    if (tipo === 'Mucosa') m.emissive.setHex(0x756e64).multiplyScalar(.25); // la bocca aperta resta leggibile in ombra
     if (tipo === 'Scaglie') m.vertexColors = false;
     const shader = { Scaglie: this.scaglie, Carminio: this.umido('vec3(8.)'), Lingua: this.umido('vec3(12.,5.,9.)'), Faringe: this.faringe }[tipo];
     if (shader) {

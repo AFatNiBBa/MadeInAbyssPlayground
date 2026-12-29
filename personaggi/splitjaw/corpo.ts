@@ -21,7 +21,6 @@ class CorpoSplitjaw extends Rig {
     const { geometry: geo, material: mat } = o, { PASSO, ULTIMA } = Catena;
     const nome = geo.name = o.name, corpo = /Ala|Tronco|Scuti|Membrana|Orlo|Collare/.test(o.parent.name + nome), gola = mat.name === 'Faringe';
     if (mat.name.startsWith('Scaglie')) geo.setAttribute('riposo', this.riposo(geo, o.morphTargetDictionary?.Aperta));
-    if (gola || mat.name === 'Mucosa') this.sfuma(geo);
     if (corpo) this.lega(geo, z => clamp(-z / PASSO, 0, ULTIMA));
     // l'imbocco della gola resta fermo con la bocca, il condotto segue il collo
     else if (gola) this.lega(geo, z => { const s = Math.max(0, -z); return s * morbido((s - 1.1) / 1.16) / PASSO; });
@@ -31,10 +30,6 @@ class CorpoSplitjaw extends Rig {
     const r = geo.attributes.position.clone(), d = geo.morphAttributes.position?.[aperta];
     if (d) for (let i = 0; i < r.count; i++) r.setXYZ(i, r.getX(i) + d.getX(i), r.getY(i) + d.getY(i), r.getZ(i) + d.getZ(i));
     return r;
-  }
-  static sfuma(geo: THREE.BufferGeometry) { // tiene la sola ombreggiatura, il colore lo dà il materiale
-    const c = geo.attributes.color;
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: c.count * 3 }, (_, i) => c.getX(Math.floor(i / 3)) / .34420367), 3));
   }
   static lega(geo: THREE.BufferGeometry, vertebra: (z: number) => number) { // ogni vertice fra due vertebre
     const { position: p } = geo.attributes, I = new Uint16Array(p.count * 4), W = new Float32Array(p.count * 4);

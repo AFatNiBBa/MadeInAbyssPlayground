@@ -3,8 +3,7 @@
      node personaggi/sorgenti/alleggerisci.mjs <ingresso.glb|modello.js> <uscita modello.js> [scarto]
    scarto = distanza massima dalla superficie originale, in unità del modello (predefinita .003).
 
-   Lo Splitjaw del gioco viene da qui. L'ingresso è l'esportazione completa, con il tronco raddrizzato lungo Z,
-   che non si ricava da blend/splitjaw.blend: è il modello.js della commit 73b513a. */
+   Per lo Splitjaw lo chiama splitjaw.py. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
@@ -110,7 +109,7 @@ for (const nodo of radice.listNodes()) for (const parte of nodo.getMesh()?.listP
   parte.getIndices().setArray(quanti < 65535 ? Uint16Array.from(scelti) : scelti);
   P.setArray(tieni(pos, 3));
   N.setArray(breve(tieni(norm, 3))).setNormalized(true);
-  C?.setArray(tieni(C.getArray(), C.getElementSize()));
+  C?.setType('VEC3').setArray(Uint16Array.from(tieni(colore, 3), x => Math.round(clamp(x) * 65535))).setNormalized(true);
   forme.forEach((f, i) => {
     f.getAttribute('POSITION').setArray(tieni(spostamenti[i], 3));
     const n = f.getAttribute('NORMAL');
