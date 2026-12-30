@@ -6,11 +6,10 @@
 class WeeperSelvatico extends Enemy {
   declare rig: CorpoWeeper;
   meta: V3; colpito: boolean; fatto: boolean; quota: number; durata: number; affondi: number; richiami: number;
-  rollio: number; beccheggio: number; yawPrima: number; battuta: number;
 
   constructor(p: V3, lv: number) {
     super({ name: 'Corpse Weeper', build: () => CorpoWeeper.prendi(), hp: 110, fly: true, hw: .85, h: 2.5, hc: 1.45, radius: 1.45, color: 0xff7080 }, World.aperto ? p : p.clone().setY(9), lv);
-    Object.assign(this, { quota: rand(6, 8.5), durata: 1, affondi: 0, richiami: rand(4, 7), rollio: 0, beccheggio: 0, yawPrima: this.yaw, battuta: 0, orbit: pick([-1, 1]) });
+    Object.assign(this, { quota: rand(6, 8.5), durata: 1, affondi: 0, richiami: rand(4, 7), orbit: pick([-1, 1]) });
   }
   free() { this.rig.libera(); }
   inizia(st: string, durata: number) {
@@ -135,6 +134,7 @@ class WeeperSelvatico extends Enemy {
       Snd.play('battito');
       FX.puff(this.pos.clone().addScaledVector(f, 2), 16, 0xffffff, 10, 1);
       if (r < 6.4 && Math.abs(P.pos.y - this.pos.y) < 3.5 && (r < 2 || f.dot(d) > .4) && this.scoperto(this.center()) && P.hurt(8 * this.power, this.center())) P.vel.addScaledVector(d, 12);
+      this.rig.moto.slancio();
       this.vel.set(-f.x * 9, 11, -f.z * 9);
     }
     this.sali(G.player.pos.y + this.quota, dt);
@@ -143,26 +143,16 @@ class WeeperSelvatico extends Enemy {
 
   // ---- posa ----
   anim(dt: number) {
-    const { rig, st } = this, { root } = rig, vola = !this.ground && this.st !== 'terra', k = 1 - this.t / this.durata, incantato = this.stT > 0;
-    const affondo = st === 'affondo', raffica = st === 'raffica';
-    const batte = this.vel.y > 1.2 || st === 'mira' || st === 'richiamo' || (st === 'gira' && Math.sin(G.time * .9 + this.ph) > .2);
-    if (affondo) rig.scorri('Strike', .17 + .72 * k);
-    if (st === 'picchia') rig.scorri('Open_Wings', .4);
-    rig.mostra(st === 'picchia' ? { Open_Wings: 1 } : raffica || (vola && (batte || incantato)) ? { Flight: 1 } : vola ? { Glide: 1 } : affondo ? { Strike: 1 } : { Idle: 1 }, dt, affondo ? 24 : 9, raffica ? 2.1 : 1.5);
-    if (vola && batte && (this.battuta -= dt) <= 0) {
-      this.battuta = .67;
-      if (this.dist() < 26) Snd.play('battito');
-    }
-    this.ph += this.speed * dt * 1.5;
-    if (!vola) rig.passo(this.ph, clamp(this.speed / 5));
-    const giro = angDiff(this.yawPrima, this.yaw) / Math.max(.001, dt);
-    this.yawPrima = this.yaw;
-    this.rollio = damp(this.rollio, vola ? clamp(-giro * .3, -.7, .7) : 0, 4, dt);
-    this.beccheggio = damp(this.beccheggio, st === 'picchia' ? Math.atan2(-this.vel.y, this.speed) : vola ? clamp(-this.vel.y * .035, -.4, .5) : 0, 9, dt);
-    if (this.thrown <= 0) root.rotation.x = this.beccheggio;
-    root.rotation.z = this.rollio;
-    if (affondo && this.meta) rig.tendi(this.meta, Math.sin(Math.PI * clamp((k - .1) / .75)));
-    if (st === 'richiamo') rig.ritocca('Neck_03').rotateX(-.55 * Math.sin(Math.PI * clamp(k)));
+    const { rig, st } = this, k = clamp(1 - this.t / this.durata), incantato = this.stT > 0;
+    const batte = st === 'mira' || st === 'richiamo' || st === 'raffica' || this.vel.y > 1.2 || (st === 'gira' && Math.sin(G.time * .9 + this.ph) > .2);
+    rig.moto.muovi(dt, {
+      pos: this.pos, vel: this.vel, yaw: this.yaw, terra: this.ground, picchia: st === 'picchia', lanciato: this.thrown > 0,
+      batte: batte || incantato ? .85 : 0,
+      sguardo: G.player.center(),
+      affondo: st === 'affondo' && this.meta ? { k, meta: this.meta } : null,
+      richiamo: st === 'richiamo' ? k : undefined, raffica: st === 'raffica' && this.ground ? k : undefined
+    });
+    if (rig.moto.scocca && !this.ground && this.dist() < 26) Snd.play('battito');
   }
 }
 KIND.weeper = WeeperSelvatico;

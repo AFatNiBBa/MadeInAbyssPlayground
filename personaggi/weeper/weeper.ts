@@ -7,13 +7,13 @@ const distanzaDalTratto = (c: V3, da: V3, d: V3, l: number) => c.distanceTo(da.c
 
 class Weeper extends Player {
   declare rig: CorpoWeeper;
-  ali: number; rollio: number; beccheggio: number; batte: boolean; battuta: number; bersagliato: V3;
+  batte: boolean; bersagliato: V3;
   picchiata: { d: V3; t: number } | null;
   ascolta: Map<Enemy, number>; // creature incantate dal richiamo -> fino a quando
 
   constructor(id: string) {
     super(id);
-    Object.assign(this, { hw: .85, h: 2.5, ali: 0, rollio: 0, beccheggio: 0, battuta: 0, picchiata: null, ascolta: new Map() });
+    Object.assign(this, { hw: .85, h: 2.5, picchiata: null, ascolta: new Map() });
   }
   center() { return V(this.pos.x, this.pos.y + 1.45, this.pos.z); }
   testa() { return this.pos.clone().addScaledVector(this.fwd(), .9).setY(this.pos.y + (this.ground ? 2.2 : 1.7)); }
@@ -26,26 +26,24 @@ class Weeper extends Player {
   muovi(dt: number, dir: V3, mag: number, sp: number, I: Ingressi) {
     this.batte = false;
     if (this.picchiata) return this.precipita(dt);
-    const terra = this.ground, prima = this.face;
+    const terra = this.ground;
     const v = terra ? sp : 17 * this.m.spd * (this.slowed > 0 ? .5 : 1), l = terra ? 13 : 2.6;
     this.vel.x = damp(this.vel.x, dir.x * v * mag, l, dt);
     this.vel.z = damp(this.vel.z, dir.z * v * mag, l, dt);
     if (mag > .1 && this.aimT <= 0) this.face += angDiff(this.face, Math.atan2(dir.x, dir.z)) * (1 - Math.exp(-(terra ? 12 : 4) * dt));
-    this.rollio = damp(this.rollio, terra ? 0 : clamp(-angDiff(prima, this.face) / Math.max(dt, .001) * .28, -.7, .7), 5, dt);
     if (terra && I.pJump) {
       this.vel.y = this.def.salto;
       this.airT = 1;
+      this.rig.moto.slancio();
       this.colpoAla();
     } else if (!terra && I.jump && this.en > 1) {
       this.batte = true;
       this.en = Math.max(0, this.en - 15 * dt);
       this.vel.y = damp(this.vel.y, 7.5, this.vel.y > 7.5 ? 2.5 : 5, dt); // lo slancio di salti e correnti cala piano
     } else this.vel.y = this.vel.y > -2.4 ? Math.max(-2.4, this.vel.y - (terra ? 38 : 21) * dt) : damp(this.vel.y, -2.4, 5, dt);
-    if (this.batte && (this.battuta -= dt) <= 0) this.colpoAla();
     return true;
   }
   colpoAla() {
-    this.battuta = .42;
     Snd.play('battito');
     FX.puff(this.pos, 3, 0xffffff, 3, .6);
   }
@@ -116,6 +114,7 @@ class Weeper extends Player {
   raffica() {
     const f = this.aimDir(this.center()).setY(0).normalize(), c = this.center();
     this.turn(f);
+    this.rig.moto.slancio();
     this.colpoAla();
     Snd.play('dash');
     for (let i = 0; i < 26; i++) FX.glow.emit(c.clone().add(randDir().multiplyScalar(1.4)), f.clone().multiplyScalar(rand(12, 24)).add(randDir().multiplyScalar(4)), .4, .3, i % 3 ? 0xffffff : 0xff8890);
@@ -143,23 +142,17 @@ class Weeper extends Player {
 
   // ---- animazione ----
   animate(dt: number, mag: number) {
-    const { rig, atk: a } = this, { root } = rig, vola = !this.ground && this.airT > .08, morto = this.hp <= 0;
-    const v = Math.hypot(this.vel.x, this.vel.z), sale = this.batte || this.vel.y > 3 || a?.name === 'ali' || this.dashT > 0;
-    const affondo = a?.name === 'affondo' ? a.t / a.dur : 0, forza = Math.sin(Math.PI * clamp((affondo - .1) / .75));
-    if (affondo) rig.scorri('Strike', .17 + .72 * affondo);
-    if (this.picchiata) rig.scorri('Open_Wings', .4);
-    rig.mostra(this.picchiata ? { Open_Wings: 1 } : vola || a?.name === 'ali' ? (sale ? { Flight: 1 } : { Glide: 1 }) : affondo ? { Strike: 1 } : { Idle: 1 }, dt, affondo ? 26 : 10, a?.name === 'ali' ? 2.1 : 1.7);
-    if (vola) rig.scorri('Strike', .17 + .72 * affondo);
-    this.phase += v * dt * 1.5;
-    if (!vola) rig.passo(this.phase, clamp(v / 6));
-    this.beccheggio = damp(this.beccheggio, this.picchiata ? -Math.asin(this.picchiata.d.y) : vola ? clamp(-this.vel.y * .035, -.45, .5) : morto ? .5 : 0, 9, dt);
-    root.rotation.order = 'YXZ';
-    root.rotation.set(this.beccheggio, this.face, vola ? this.rollio : 0);
-    root.position.copy(this.pos);
-    if (affondo && this.bersagliato) rig.tendi(this.bersagliato, forza);
-    if (a?.name === 'richiamo') rig.ritocca('Neck_03').rotateX(-.55 * Math.sin(Math.PI * a.t / a.dur)); // alza la testa
+    const { rig, atk: a, picchiata } = this, k = a ? clamp(a.t / a.dur) : 0, menu = G.state === 'menu';
+    rig.moto.muovi(dt, {
+      pos: this.pos, vel: menu ? V() : this.vel, yaw: this.face, terra: menu || this.ground, picchia: !!picchiata, morto: this.hp <= 0,
+      batte: this.batte || this.dashT > 0 ? 1 : this.vel.y > 3 ? .7 : 0,
+      sguardo: Cam.target?.center(),
+      affondo: a?.name === 'affondo' && this.bersagliato ? { k, meta: this.bersagliato } : null,
+      richiamo: a?.name === 'richiamo' ? k : undefined, raffica: a?.name === 'ali' ? k : undefined
+    });
+    if (rig.moto.scocca && !this.ground) this.colpoAla();
     rig.flash(this.hurtT > 0 ? .55 : 0);
-    root.visible = !(this.inv > 0 && this.hurtT <= 0 && this.dashT <= 0 && Math.floor(G.time * 22) % 2 && !morto);
+    rig.root.visible = !(this.inv > 0 && this.hurtT <= 0 && this.dashT <= 0 && Math.floor(G.time * 22) % 2 && this.hp > 0);
   }
 }
 

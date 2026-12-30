@@ -74,3 +74,43 @@ ZONE.correnti = [];
   e.remove();
   verificato('nemico: stati, danni e riparo dalla voce');
 }
+{
+  // il movimento: piedi fermi quando appoggiano, testa che si ferma a ogni passo, lingua che rientra
+  const r = CorpoWeeper.prendi(), m = r.moto, dt = 1 / 120, pos = V(0, 0, -12);
+  G.scene.add(r.root);
+  const marcia = (v, durata) => {
+    const prima = {}, vel = V(0, 0, v), scivola = [], testa = [];
+    let h = null;
+    for (let t = 0; t < durata; t += dt) {
+      pos.addScaledVector(vel, dt);
+      m.muovi(dt, { pos, vel, yaw: 0, terra: true });
+      for (const p of m.piedi) {
+        const q = p.q < 0 ? r.punto('Talon_1.' + p.s) : null;
+        if (q && prima[p.s] && t > 1) scivola.push(Math.hypot(q.x - prima[p.s].x, q.z - prima[p.s].z) / dt);
+        prima[p.s] = q;
+      }
+      const k = r.punto('Head');
+      if (h && t > 1) testa.push((k.z - h.z) / dt);
+      h = k;
+    }
+    scivola.sort((a, b) => a - b);
+    return { scivola: scivola[Math.floor(scivola.length * .95)], testa };
+  };
+  for (const v of [2.2, 5, 8]) {
+    const { scivola, testa } = marcia(v, 3);
+    ok(scivola < v * .12, `a ${v} i piedi non scivolano (${scivola.toFixed(2)})`);
+    if (v < 3) ok(Math.min(...testa) < v * .35 && Math.max(...testa) > v * 1.5, 'camminando la testa scatta e si ferma');
+  }
+  const meta = pos.clone().add(V(0, 1.2, 5)), fermo = V();
+  let vicina = 9;
+  for (let k = 0; k <= 1; k += dt / .6) { m.muovi(dt, { pos, vel: fermo, yaw: 0, terra: true, affondo: { k, meta } }); vicina = Math.min(vicina, r.punto('Tongue_05').distanceTo(meta)); }
+  ok(vicina < .3, 'la lingua tocca il bersaglio (' + vicina.toFixed(2) + ')');
+  m.muovi(dt, { pos, vel: fermo, yaw: 0, terra: true });
+  ok(r.punto('Tongue_05').distanceTo(r.punto('Head')) < 1.2, 'la lingua rientra');
+  const t0 = performance.now();
+  for (let i = 0; i < 300; i++) m.muovi(dt, { pos, vel: fermo, yaw: 0, terra: false, batte: 1 });
+  console.log('movimento: ' + ((performance.now() - t0) / 300).toFixed(2) + ' ms a fotogramma');
+  G.scene.remove(r.root);
+  r.libera();
+  verificato('movimento');
+}
