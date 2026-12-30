@@ -39,11 +39,11 @@ class CorpoWeeper extends Rig {
     const { chiusa, aperta } = this.pose, L: PosaOsso[] = [];
     r.model.traverse(o => {
       const osso = o as THREE.Bone, c = chiusa.get(o.name), a = aperta.get(o.name);
-      if (!osso.isBone || !(c || a)) return;
-      const ala = /^(Humerus|Forearm|Carpus|CarpalFold|Primary|Secondary)/.exec(o.name)?.[1];
+      if (!osso.isBone || !(c || a || o.name.startsWith('Scapula'))) return;
+      const ala = /^(Scapula|Humerus|Forearm|Carpus|CarpalFold|Primary|Secondary)/.exec(o.name)?.[1];
       L.push({
         osso, chiusa: (c?.quaternion || o.quaternion).clone(), aperta: (a?.quaternion || o.quaternion).clone(), pc: (c?.position || o.position).clone(), pa: (a?.position || o.position).clone(),
-        gruppo: !ala ? 'corpo' : ala === 'Humerus' ? 'braccio' : /Forearm|Secondary/.test(ala) ? 'avambraccio' : 'mano', k: /L$/.test(o.name) ? 1 : -1
+        gruppo: !ala ? 'corpo' : /Scapula|Humerus/.test(ala) ? 'braccio' : /Forearm|Secondary/.test(ala) ? 'avambraccio' : 'mano', k: /L$/.test(o.name) ? 1 : -1
       });
     });
     return L;

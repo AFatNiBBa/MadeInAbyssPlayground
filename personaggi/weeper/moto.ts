@@ -35,6 +35,7 @@ class MotoWeeper {
   static PUGNO = .17;       // altezza dell'osso del polso quando la nocca tocca terra
   rig: CorpoWeeper; pose: PosaOsso[]; polsi: PolsoWeeper[]; carico = 0; // carico: quanto le ali reggono il corpo
   telai = new Map<string, THREE.Quaternion>();
+  scapola: Record<'L' | 'R', V3>; // posto della spalla in fondo alla scapola quando regge il corpo: scivola un po' più in basso
   piedi: PiedeWeeper[]; riposo: { piede: THREE.Quaternion; testa: THREE.Quaternion; testaAria: THREE.Quaternion; punta: Record<'L' | 'R', V3> };
   aria = 0; tempoAria = 0; tempoTerra = 9; eraATerra = true; velY = 0; frena = 0;
   passo = 0; ampio = 0; corsa = 0;
@@ -49,7 +50,8 @@ class MotoWeeper {
     this.rig = rig;
     this.pose = CorpoWeeper.posa(rig);
     this.piedi = (['L', 'R'] as const).map((s, i) => ({ s, k: i ? -1 : 1, fase: i * .5, q: -1, durata: .25, da: V(), terra: V(), yaw: 0, locale: V(i ? -.36 : .36, .09, -.05), becca: 0, stretta: 0 }));
-    this.polsi = this.piedi.map(({ s, k, fase }) => ({ s, k, fase: fase + .5 - .09, q: -1, durata: .25, da: V(), terra: V(), locale: V(k * .7, MotoWeeper.PUGNO, .68) }));
+    this.polsi = this.piedi.map(({ s, k, fase }) => ({ s, k, fase: fase + .5 - .09, q: -1, durata: .25, da: V(), terra: V(), locale: V(k * .7, MotoWeeper.PUGNO, .85) }));
+    this.scapola = { L: this.osso('Humerus.L').position.clone().multiplyScalar(1.3), R: this.osso('Humerus.R').position.clone().multiplyScalar(1.3) };
     this.ripiega();
     this.imposta(0, 0, 0);
     this.riposo = { piede: this.q('Foot.L'), testa: this.q('Head'), testaAria: null, punta: { L: this.p('Talon_1.L').sub(this.p('Foot.L')), R: this.p('Talon_1.R').sub(this.p('Foot.R')) } };
@@ -80,8 +82,12 @@ class MotoWeeper {
     const o = this.osso(n), q = this.qDi(o.parent).invert().multiply(MotoWeeper.base(dir, penne)).multiply(this.telai.get(n));
     k < 1 ? o.quaternion.slerp(q, k) : o.quaternion.copy(q);
   }
-  // Ala che regge il corpo: tre giunture (spalla, gomito in avanti, polso a terra), poi la mano ripiegata in alto e indietro.
+  // Ala che regge il corpo, in quattro segmenti: la scapola scende lungo il fianco e segue il polso, il braccio va in avanti
+  // fino al gomito, l'avambraccio scende al polso a terra, la mano sta ripiegata in alto e indietro.
   braccio(s: 'L' | 'R', lato: number, polso: V3, k = 1) {
+    const o = this.osso('Humerus.' + s), cima = this.p('Scapula.' + s);
+    this.punta('Scapula.' + s, this.p('Humerus.' + s).sub(cima), V(lato * .42, -1, clamp((polso.z - .85) * .55, -.4, .4)), k);
+    o.position.lerp(this.scapola[s], k);
     const spalla = this.p('Humerus.' + s), l1 = this.osso('Forearm.' + s).position.length(), l2 = this.osso('Carpus.' + s).position.length();
     const d = polso.clone().sub(spalla), D = clamp(d.length(), l2 - l1 + .05, (l1 + l2) * .995);
     d.normalize();
@@ -109,12 +115,13 @@ class MotoWeeper {
       const mano = Y('Carpus.' + s), braccio = Y('Forearm.' + s), penne = Y('Secondary_14.' + s);
       const chiudi = (n: string, asse: V3, a: number) => { this.gira(n, asse.normalize(), a); posa(n).chiusa = this.osso(n).quaternion.clone(); };
       for (let i = 1; i <= 11; i++) chiudi(`Primary_${due(i)}.${s}`, V().crossVectors(mano, penne), -.72 * Y(`Primary_${due(i)}.${s}`).angleTo(mano));
-      for (let i = 1; i <= 14; i++) chiudi(`Secondary_${due(i)}.${s}`, V().crossVectors(braccio, penne), i > 5 ? lerp(-.1, .8, (i - 6) / 8) : 1); // quelle accanto al gomito non devono superarlo
+      for (let i = 1; i <= 14; i++) chiudi(`Secondary_${due(i)}.${s}`, V().crossVectors(braccio, penne), i > 5 ? lerp(-.1, .8, (i - 6) / 8) : 1.4); // quelle accanto al gomito non devono superarlo
     }
     this.imposta(0, 0, 0);
     for (const { s, k, locale } of this.polsi) {
       this.braccio(s, k, locale);
-      for (const n of ['Humerus.', 'Forearm.', 'Carpus.', 'CarpalFold.']) posa(n + s).chiusa = this.osso(n + s).quaternion.clone();
+      for (const n of ['Scapula.', 'Humerus.', 'Forearm.', 'Carpus.', 'CarpalFold.']) posa(n + s).chiusa = this.osso(n + s).quaternion.clone();
+      posa('Humerus.' + s).pc = this.osso('Humerus.' + s).position.clone();
     }
   }
 
@@ -222,9 +229,10 @@ class MotoWeeper {
     const spalla = onda(0), gomito = onda(.045) - spalla, polso = onda(.1) - onda(.045);
     const aliante = this.aria * (1 - clamp(F)) * Math.sin(this.tempo * 1.7) * .025; // piccole correzioni planando
     for (const { s: l, k } of this.piedi) {
+      this.gira('Scapula.' + l, ASSE_Z, k * .16 * A * spalla);               // la spalla accompagna il colpo
       this.gira('Humerus.' + l, ASSE_X, .3 * F * spinta);                    // giù col bordo d'attacco basso, su alzato
       this.gira('Humerus.' + l, UP, k * (.26 * F * spalla + .1 * this.frena)); // indietro in alto, avanti in basso
-      this.gira('Humerus.' + l, ASSE_Z, k * (base + A * spalla + tremito + aliante * k));
+      this.gira('Humerus.' + l, ASSE_Z, k * (base + .84 * A * spalla + tremito + aliante * k));
       this.gira('Forearm.' + l, ASSE_Z, k * A * 1.1 * gomito);
       this.gira('Carpus.' + l, ASSE_Z, k * (A * 1.3 * polso + .07 * aperta * this.aria));
       const g = this.q('Carpus.' + l), gi = g.clone().invert(), r = new THREE.Quaternion();
@@ -348,7 +356,7 @@ class MotoWeeper {
     this.carico = damp(this.carico, regge ? 1 : 0, regge ? 7 : 14, dt);
     if (!regge) { b.q = -1; b.terra.copy(this.rig.punto('Carpus.' + b.s)); return; }
     const D = this.appoggio(v), cammina = v > .25, f = (this.passo + b.fase) % 1, T = 1 / Math.max(.2, this.frequenza(v)), altro = this.polsi[b.k > 0 ? 1 : 0];
-    const cos = Math.cos(s.yaw), sin = Math.sin(s.yaw), x = b.k * lerp(.7, .56, this.ampio), z = lerp(.68, .84, smooth(2, 7, v));
+    const cos = Math.cos(s.yaw), sin = Math.sin(s.yaw), x = b.k * lerp(.7, .56, this.ampio), z = lerp(.85, .92, smooth(2, 7, v));
     const casa = V(s.pos.x + x * cos + z * sin, s.pos.y + MotoWeeper.PUGNO, s.pos.z - x * sin + z * cos), lontano = b.terra.distanceTo(casa);
     if (lontano > 2.4 && b.q < 0) b.terra.copy(casa);
     if (b.q < 0 && (cammina ? f >= D || lontano > 1.3 : altro.q < 0 && lontano > .22)) { b.q = 0; b.durata = cammina ? (1 - D) * T : .3; b.da.copy(b.terra); }
