@@ -7,7 +7,8 @@
      ciclo camminando e meno di metà correndo; il tempo di volo cambia poco. (arXiv 0807.3225, PeerJ 15362)
    - testa: a ogni passo scatta in avanti nel doppio appoggio e poi resta ferma nel mondo mentre il corpo la raggiunge.
      Correndo l'oscillazione si riduce. (PMC3987125, Muybridge tav. 774) Lo sguardo si sposta a scatti, non scorre.
-   - corsa: ali semiaperte e alzate per l'equilibrio. (Muybridge tav. 775)
+   - ali a terra: non sono da uccello. Il Corpse Weeper cammina a quattro appoggi, come un gorilla: gomito in avanti,
+     avambraccio dritto, polso a terra e penne ripiegate in alto e indietro. Ogni polso si posa subito dopo la zampa opposta.
    - battito: giù ad ala distesa e spinta in avanti, su con il polso piegato; la punta segue in ritardo. (PMC3243385, JEB 218:2518)
    - atterraggio: corpo e coda si raddrizzano per frenare, zampe avanti. (Berg e Biewener 2010)
 
@@ -22,7 +23,8 @@ interface ComandiWeeper {
   lanciato?: boolean;                           // la rotazione del corpo la decide altri
 }
 interface PiedeWeeper { s: 'L' | 'R'; k: 1 | -1; fase: number; q: number; durata: number; da: V3; terra: V3; yaw: number; locale: V3; becca: number; stretta: number }
-interface PosaOsso { osso: THREE.Bone; chiusa: THREE.Quaternion; aperta: THREE.Quaternion; pc: V3; pa: V3; gruppo: 'corpo' | 'braccio' | 'avambraccio' | 'mano'; k: number; mezza?: THREE.Quaternion }
+interface PolsoWeeper { s: 'L' | 'R'; k: 1 | -1; fase: number; q: number; durata: number; da: V3; terra: V3; locale: V3 }
+interface PosaOsso { osso: THREE.Bone; chiusa: THREE.Quaternion; aperta: THREE.Quaternion; pc: V3; pa: V3; gruppo: 'corpo' | 'braccio' | 'avambraccio' | 'mano'; k: number }
 
 const ASSE_X = V(1, 0, 0), ASSE_Z = V(0, 0, 1);
 const campana = (a: number, b: number, c: number, d: number, x: number) => smooth(a, b, x) * (1 - smooth(c, d, x)); // sale fra a e b, scende fra c e d
@@ -30,7 +32,9 @@ const campana = (a: number, b: number, c: number, d: number, x: number) => smoot
 class MotoWeeper {
   static GIU = .52;         // parte del battito in cui l'ala scende
   static FULCRO = V(0, 1.1, 0); // attorno a cui il corpo ruota in volo
-  rig: CorpoWeeper; pose: PosaOsso[];
+  static PUGNO = .17;       // altezza dell'osso del polso quando la nocca tocca terra
+  rig: CorpoWeeper; pose: PosaOsso[]; polsi: PolsoWeeper[]; carico = 0; // carico: quanto le ali reggono il corpo
+  telai = new Map<string, THREE.Quaternion>();
   piedi: PiedeWeeper[]; riposo: { piede: THREE.Quaternion; testa: THREE.Quaternion; testaAria: THREE.Quaternion; punta: Record<'L' | 'R', V3> };
   aria = 0; tempoAria = 0; tempoTerra = 9; eraATerra = true; velY = 0; frena = 0;
   passo = 0; ampio = 0; corsa = 0;
@@ -45,6 +49,7 @@ class MotoWeeper {
     this.rig = rig;
     this.pose = CorpoWeeper.posa(rig);
     this.piedi = (['L', 'R'] as const).map((s, i) => ({ s, k: i ? -1 : 1, fase: i * .5, q: -1, durata: .25, da: V(), terra: V(), yaw: 0, locale: V(i ? -.36 : .36, .09, -.05), becca: 0, stretta: 0 }));
+    this.polsi = this.piedi.map(({ s, k, fase }) => ({ s, k, fase: fase + .5 - .09, q: -1, durata: .25, da: V(), terra: V(), locale: V(k * .7, MotoWeeper.PUGNO, .68) }));
     this.ripiega();
     this.imposta(0, 0, 0);
     this.riposo = { piede: this.q('Foot.L'), testa: this.q('Head'), testaAria: null, punta: { L: this.p('Talon_1.L').sub(this.p('Foot.L')), R: this.p('Talon_1.R').sub(this.p('Foot.R')) } };
@@ -66,33 +71,58 @@ class MotoWeeper {
     this.ruota(this.osso(n), k < 1 ? new THREE.Quaternion().slerp(r, k) : r);
   }
 
-  // Ali chiuse lungo i fianchi, a zeta: omero indietro, avambraccio avanti, mano indietro sopra la coda. In Idle il polso tocca terra
-  // e copre le zampe. La mano si chiude nel piano dell'ala, dalla parte delle penne: `mezza` è la posa a metà strada,
-  // senza la quale l'interpolazione prenderebbe la via più corta, davanti al petto.
-  ripiega() {
-    const di = (n: string) => this.pose.find(p => p.osso.name === this.osso(n).name), Y = (n: string) => UP.clone().applyQuaternion(this.q(n));
-    this.imposta(0, 0, 0);
-    for (const { s: l, k } of this.piedi) {
-      this.punta('Humerus.' + l, Y('Humerus.' + l), V(k * .24, -.42, -.87));
-      this.punta('Forearm.' + l, Y('Forearm.' + l), V(k * .1, -.12, .98));
-      this.punta('Carpus.' + l, Y('Carpus.' + l), V(-k * .13, .06, -.99));
-    }
-    const chiuse = this.piedi.flatMap(({ s: l }) => ['Humerus.', 'Forearm.', 'Carpus.'].map(n => [di(n + l), this.osso(n + l).quaternion.clone()] as const));
+  // Orienta un osso dell'ala: `dir` lungo l'osso, `penne` verso il bordo d'uscita. Il riferimento è l'ala aperta.
+  static base(dir: V3, penne: V3) {
+    const y = dir.clone().normalize(), z = penne.clone().addScaledVector(y, -penne.dot(y)).normalize();
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(y, z), y, z));
+  }
+  telaio(n: string, dir: V3, penne: V3, k = 1) {
+    const o = this.osso(n), q = this.qDi(o.parent).invert().multiply(MotoWeeper.base(dir, penne)).multiply(this.telai.get(n));
+    k < 1 ? o.quaternion.slerp(q, k) : o.quaternion.copy(q);
+  }
+  // Ala che regge il corpo: tre giunture (spalla, gomito in avanti, polso a terra), poi la mano ripiegata in alto e indietro.
+  braccio(s: 'L' | 'R', lato: number, polso: V3, k = 1) {
+    const spalla = this.p('Humerus.' + s), l1 = this.osso('Forearm.' + s).position.length(), l2 = this.osso('Carpus.' + s).position.length();
+    const d = polso.clone().sub(spalla), D = clamp(d.length(), l2 - l1 + .05, (l1 + l2) * .995);
+    d.normalize();
+    const x = (l1 * l1 - l2 * l2 + D * D) / (2 * D), avanti = V(lato * .12, .25, 1);
+    avanti.addScaledVector(d, -avanti.dot(d)).normalize();
+    const omero = d.clone().multiplyScalar(x).addScaledVector(avanti, Math.sqrt(Math.max(0, l1 * l1 - x * x)));
+    const avambraccio = d.multiplyScalar(D).sub(omero).normalize(), penne = omero.clone().negate();
+    penne.addScaledVector(avambraccio, -penne.dot(avambraccio)).normalize();
+    // la mano punta sempre in alto e indietro, comunque sia inclinato l'avambraccio
+    const verso = V(0, .74, -.67), piega = clamp(Math.atan2(verso.dot(penne), verso.dot(avambraccio)), 1.9, 2.85);
+    const gira = (a: number, fuori: number) => [avambraccio.clone().multiplyScalar(Math.cos(a)).addScaledVector(penne, Math.sin(a)).add(V(lato * fuori, 0, 0)), penne.clone().multiplyScalar(Math.cos(a)).addScaledVector(avambraccio, -Math.sin(a))] as const;
+    this.telaio('Humerus.' + s, omero, avambraccio, k);
+    this.telaio('Forearm.' + s, avambraccio, penne, k);
+    this.telaio('Carpus.' + s, ...gira(piega, .34), k);
+    this.telaio('CarpalFold.' + s, ...gira(piega / 2, 0), k); // la nocca sta a metà della piega
+  }
+  ripiega() { // le ali chiuse sono quelle appoggiate
+    const Y = (n: string) => UP.clone().applyQuaternion(this.q(n));
+    const posa = (n: string) => { const o = this.osso(n); return this.pose.find(p => p.osso === o); }, due = (i: number) => String(i).padStart(2, '0');
     this.imposta(0, 1, 1);
-    for (const { s: l } of this.piedi) {
-      const mano = Y('Carpus.' + l), asse = V().crossVectors(mano, Y('Secondary_14.' + l)).normalize();
-      this.gira('Carpus.' + l, asse, 1.35);
-      di('Carpus.' + l).mezza = this.osso('Carpus.' + l).quaternion.clone();
+    for (const { s } of this.piedi) {
+      for (const [n, penna] of [['Humerus.', 'Secondary_01.'], ['Forearm.', 'Secondary_14.'], ['Carpus.', 'Secondary_14.'], ['CarpalFold.', 'Secondary_14.']])
+        this.telai.set(n + s, MotoWeeper.base(Y(n + s), Y(penna + s)).invert().multiply(this.q(n + s)));
+      // le penne si chiudono a ventaglio restando nel piano dell'ala: remiganti verso la mano, secondarie verso il gomito
+      const mano = Y('Carpus.' + s), braccio = Y('Forearm.' + s), penne = Y('Secondary_14.' + s);
+      const chiudi = (n: string, asse: V3, a: number) => { this.gira(n, asse.normalize(), a); posa(n).chiusa = this.osso(n).quaternion.clone(); };
+      for (let i = 1; i <= 11; i++) chiudi(`Primary_${due(i)}.${s}`, V().crossVectors(mano, penne), -.72 * Y(`Primary_${due(i)}.${s}`).angleTo(mano));
+      for (let i = 1; i <= 14; i++) chiudi(`Secondary_${due(i)}.${s}`, V().crossVectors(braccio, penne), i > 5 ? lerp(-.1, .8, (i - 6) / 8) : 1); // quelle accanto al gomito non devono superarlo
     }
-    for (const [p, q] of chiuse) p.chiusa = q;
+    this.imposta(0, 0, 0);
+    for (const { s, k, locale } of this.polsi) {
+      this.braccio(s, k, locale);
+      for (const n of ['Humerus.', 'Forearm.', 'Carpus.', 'CarpalFold.']) posa(n + s).chiusa = this.osso(n + s).quaternion.clone();
+    }
   }
 
   // Posa di base: corpo fra terra e volo, ali fra chiuse e aperte. Il polso può essere più chiuso della spalla.
   imposta(corpo: number, ala: number, polso: number, sbilancio = 0) {
-    for (const { osso, chiusa, aperta, mezza, pc, pa, gruppo, k } of this.pose) {
+    for (const { osso, chiusa, aperta, pc, pa, gruppo, k } of this.pose) {
       const lato = sbilancio * k, t = gruppo === 'corpo' ? corpo : clamp(gruppo === 'braccio' ? ala : gruppo === 'avambraccio' ? (ala + polso) / 2 - lato : polso - lato);
-      if (mezza) t < .5 ? osso.quaternion.slerpQuaternions(chiusa, mezza, t * 2) : osso.quaternion.slerpQuaternions(mezza, aperta, t * 2 - 1);
-      else osso.quaternion.slerpQuaternions(chiusa, aperta, t);
+      osso.quaternion.slerpQuaternions(chiusa, aperta, t);
       osso.position.lerpVectors(pc, pa, t);
       osso.scale.setScalar(1);                 // la lingua si allunga scalando l'osso
     }
@@ -112,6 +142,7 @@ class MotoWeeper {
     const testa = this.p('Head');               // dove starebbe la testa se il corpo non si muovesse
     this.bacino(dt, s, v, batti);
     this.ali(batti, s);
+    for (const b of this.polsi) this.polso(b, dt, s, v);
     this.coda(batti);
     for (const p of this.piedi) this.zampa(p, dt, s, v);
     this.collo(testa, s, v, batti, dt);
@@ -152,6 +183,7 @@ class MotoWeeper {
   }
   tocca() { // atterra: le ginocchia assorbono, i piedi cercano l'appoggio
     this.mollaV -= clamp(-this.velY / 14, .15, 1) * 3.6;
+    for (const b of this.polsi) { b.da.copy(this.rig.punto('Carpus.' + b.s)); b.q = 0; b.durata = .24 + b.fase * .08; }
     for (const p of this.piedi) { p.da.copy(this.versoMondo(p.locale)); p.q = 0; p.durata = .11 + p.fase * .1; }
   }
   disponi({ pos, yaw, lanciato }: ComandiWeeper) {
@@ -167,18 +199,18 @@ class MotoWeeper {
 
   // ---- ali ----
   battuta(dt: number, s: ComandiWeeper, v: number) {
-    const { GIU } = MotoWeeper, raffica = s.raffica !== undefined, { corsa } = this;
-    const forza = raffica ? 1.2 : s.terra ? .16 * corsa : s.picchia ? 0 : Math.max(s.batte || 0, this.frena * .75);
+    const { GIU } = MotoWeeper, raffica = s.raffica !== undefined;
+    const forza = raffica ? 1.2 : s.terra || s.picchia ? 0 : Math.max(s.batte || 0, this.frena * .75);
     this.forza = damp(this.forza, forza, forza > this.forza ? 10 : 5, dt);
     const prima = this.battito;
-    if (this.forza > .02) this.battito = (this.battito + dt * (s.terra && !raffica ? this.frequenza(v) : lerp(1.9, 2.9, clamp(this.forza)))) % 1;
+    if (this.forza > .02) this.battito = (this.battito + dt * lerp(1.9, 2.9, clamp(this.forza))) % 1;
     this.scocca = this.battito < prima && this.forza > .35;
     // subito dopo l'atterraggio le ali restano aperte un attimo, poi si richiudono
-    const posate = raffica ? 1 : s.richiamo !== undefined ? .2 * Math.sin(Math.PI * s.richiamo) : Math.max(.6 * corsa, .5 * (1 - smooth(.1, .45, this.tempoTerra)));
+    const posate = .5 * (1 - smooth(.04, .22, this.tempoTerra));
     const apertura = s.terra && !raffica ? posate : s.picchia ? .42 : 1;
     this.apertura = damp(this.apertura, apertura, apertura > this.apertura ? 12 : 6.5, dt);
-    this.alzo = damp(this.alzo, s.terra ? .95 * corsa : s.picchia ? .3 : .1 + .38 * this.frena, 7, dt);
-    this.ventaglio = damp(this.ventaglio, s.terra ? .12 * corsa : clamp(this.frena + .5 * (1 - smooth(3, 12, v)) + .25 * this.forza + .1), 7, dt);
+    this.alzo = damp(this.alzo, s.terra ? 0 : s.picchia ? .3 : .1 + .38 * this.frena, 7, dt);
+    this.ventaglio = damp(this.ventaglio, s.terra ? 0 : clamp(this.frena + .5 * (1 - smooth(3, 12, v)) + .25 * this.forza + .1), 7, dt);
     // fase w: 0 ala in alto, .5 in basso; la discesa e la risalita hanno durate diverse
     const w = (f: number) => (f = (f % 1 + 1) % 1, f < GIU ? .5 * f / GIU : .5 + .5 * (f - GIU) / (1 - GIU));
     const onda = (ritardo: number) => Math.cos(TAU * w(this.battito - ritardo)), f = this.battito, su = f > GIU ? (f - GIU) / (1 - GIU) : 0;
@@ -308,6 +340,28 @@ class MotoWeeper {
       if (i === 0 || i === 2) this.gira(n, UP, (i ? -1 : 1) * p.k * .3 * p.stretta); // le dita si chiudono a mazzo
       this.gira(`Talon_${i}.${p.s}`, asse, verso * .6 * p.stretta + (i < 3 ? appoggiate : 0));
     }
+  }
+
+  // Polso: come il piede, resta fermo nel mondo finché regge e poi scavalca in avanti piegando il gomito.
+  polso(b: PolsoWeeper, dt: number, s: ComandiWeeper, v: number) {
+    const regge = s.terra && s.raffica === undefined;
+    this.carico = damp(this.carico, regge ? 1 : 0, regge ? 7 : 14, dt);
+    if (!regge) { b.q = -1; b.terra.copy(this.rig.punto('Carpus.' + b.s)); return; }
+    const D = this.appoggio(v), cammina = v > .25, f = (this.passo + b.fase) % 1, T = 1 / Math.max(.2, this.frequenza(v)), altro = this.polsi[b.k > 0 ? 1 : 0];
+    const cos = Math.cos(s.yaw), sin = Math.sin(s.yaw), x = b.k * lerp(.7, .56, this.ampio), z = lerp(.68, .84, smooth(2, 7, v));
+    const casa = V(s.pos.x + x * cos + z * sin, s.pos.y + MotoWeeper.PUGNO, s.pos.z - x * sin + z * cos), lontano = b.terra.distanceTo(casa);
+    if (lontano > 2.4 && b.q < 0) b.terra.copy(casa);
+    if (b.q < 0 && (cammina ? f >= D || lontano > 1.3 : altro.q < 0 && lontano > .22)) { b.q = 0; b.durata = cammina ? (1 - D) * T : .3; b.da.copy(b.terra); }
+    const m = b.terra.clone();
+    if (b.q >= 0) {
+      b.q = Math.min(1, cammina && f >= D ? Math.max(b.q, (f - D) / (1 - D)) : b.q + dt / b.durata);
+      const meta = casa.addScaledVector(s.vel.clone().setY(0), cammina ? (1 - b.q) * b.durata + D * T * .5 : 0);
+      m.lerpVectors(b.da, meta, smooth(0, .94, b.q));
+      m.y += Math.sin(Math.PI * b.q ** .8) * clamp(.1 + b.da.distanceTo(meta) * .13, .1, .34);
+      if (b.q >= 1) { b.q = -1; b.terra.copy(meta); m.copy(meta); }
+    }
+    b.locale.copy(this.versoCorpo(m));
+    this.braccio(b.s, b.k, b.locale, smooth(0, .95, this.carico));
   }
 
   // ---- testa ----

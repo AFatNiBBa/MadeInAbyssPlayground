@@ -80,7 +80,7 @@ ZONE.correnti = [];
   G.scene.add(r.root);
   const marcia = (v, durata) => {
     const prima = {}, vel = V(0, 0, v), scivola = [], testa = [];
-    let h = null;
+    let h = null, polsi = 0, gomito = 9;
     for (let t = 0; t < durata; t += dt) {
       pos.addScaledVector(vel, dt);
       m.muovi(dt, { pos, vel, yaw: 0, terra: true });
@@ -89,15 +89,22 @@ ZONE.correnti = [];
         if (q && prima[p.s] && t > 1) scivola.push(Math.hypot(q.x - prima[p.s].x, q.z - prima[p.s].z) / dt);
         prima[p.s] = q;
       }
+      for (const b of m.polsi) { // anche le ali reggono il corpo
+        const q = b.q < 0 ? r.punto('Carpus.' + b.s) : null, n = 'polso' + b.s;
+        if (q && prima[n] && t > 1) { scivola.push(q.distanceTo(prima[n]) / dt); polsi++; }
+        if (t > 1) gomito = Math.min(gomito, r.punto('Forearm.' + b.s).z - r.punto('Humerus.' + b.s).z);
+        prima[n] = q;
+      }
       const k = r.punto('Head');
       if (h && t > 1) testa.push((k.z - h.z) / dt);
       h = k;
     }
     scivola.sort((a, b) => a - b);
-    return { scivola: scivola[Math.floor(scivola.length * .95)], testa };
+    return { scivola: scivola[Math.floor(scivola.length * .95)], testa, polsi, gomito };
   };
   for (const v of [2.2, 5, 8]) {
-    const { scivola, testa } = marcia(v, 3);
+    const { scivola, testa, polsi, gomito } = marcia(v, 3);
+    ok(polsi > 100 && gomito > 0, `a ${v} cammina sui polsi con il gomito in avanti (${polsi}, ${gomito.toFixed(2)})`);
     ok(scivola < v * .12, `a ${v} i piedi non scivolano (${scivola.toFixed(2)})`);
     if (v < 3) ok(Math.min(...testa) < v * .35 && Math.max(...testa) > v * 1.5, 'camminando la testa scatta e si ferma');
   }
