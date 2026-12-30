@@ -39,6 +39,8 @@ class Catena {
   // postura, decisa da chi guida l'animale
   alzata = 0; velAlzata = 0; alzataColpo = 0;
   bocca = -.13; ali = 0; fase = 0; rollio = 0; beccheggio = 0; deriva = 0;
+  // morso: la bocca si spalanca, si chiude di scatto e torna socchiusa
+  serra = 0; addentato = false; scatto = false; // tempo di chiusura rimasto; già chiusa in questo morso; mascelle a contatto in questo istante
   inVolo = false; decollo = 0;              // decollo: quota da cui si è staccato
   // frustata: lato, quanto la coda è staccata da terra (0..1) e avanzamento (0..1)
   lato = 1; piega = 0; corsa = 0; posata = false; scia: V3[] = [];
@@ -76,6 +78,21 @@ class Catena {
     const spinta = (this.velAlzata + w * d) * dt, calo = Math.exp(-w * dt);
     this.velAlzata = (this.velAlzata - w * spinta) * calo;
     this.alzata = clamp(this.alzata + (d + spinta) * calo - d, 0, Catena.ALZATA);
+  }
+  muoviBocca(spalanca: boolean, dt: number, rapidita: number) {
+    const prima = this.bocca;
+    if (!spalanca) this.addentato = false;
+    if (this.serra > 0) {
+      this.serra -= dt;
+      this.bocca = damp(this.bocca, -1, 24, dt);
+    } else this.bocca = damp(this.bocca, spalanca && !this.addentato ? 1 : -.13, rapidita, dt);
+    this.scatto = prima > -.6 && this.bocca <= -.6; // il danno del morso si dà qui
+  }
+  get spalancata() { return this.bocca > .85 && this.serra <= 0; }
+  addenta() {
+    if (this.serra > 0) return;
+    this.serra = .2;
+    this.addentato = true;
   }
   preparaFrustata() {
     this.lato *= -1;

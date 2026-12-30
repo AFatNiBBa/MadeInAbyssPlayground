@@ -25,7 +25,24 @@ ZONE.correnti = [];
   premi('pLight');
   avanza(.38);
   ok(p.st === 'feed' && p.vel.z > aTerra, 'morso in affondo');
-  verificato('altezza, velocità, frustata e affondo');
+  avanza(1);
+
+  // la bocca si spalanca, si chiude di scatto facendo danno e torna socchiusa
+  const preda = bersaglio(p, 5), { hp } = preda, fasi = [];
+  let ferita = null;
+  preda.born = 1;
+  premi('pLight');
+  for (let i = 0; i < 90; i++) {
+    avanza(1 / 60);
+    fasi.push(c.bocca);
+    if (ferita === null && preda.hp < hp) ferita = c.bocca;
+  }
+  const aperta = fasi.findIndex(b => b > .85), chiusa = fasi.findIndex(b => b < -.9);
+  ok(aperta >= 0 && chiusa > aperta && !fasi.slice(chiusa).some(b => b > 0), 'aperta, poi chiusa, senza riaprirsi');
+  ok(ferita !== null && ferita < -.5, 'il danno arriva a bocca chiusa');
+  circa(fasi.at(-1), -.13, .02, 'torna socchiusa');
+  preda.remove();
+  verificato('altezza, velocità, frustata, affondo e chiusura del morso');
 }
 
 // Un blocco misura due unità. Ogni prova riparte da un corpo nuovo.

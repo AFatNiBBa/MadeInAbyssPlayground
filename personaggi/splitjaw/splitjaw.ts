@@ -69,7 +69,7 @@ class Splitjaw extends Player {
     c.beccheggio = damp(c.beccheggio, clamp(-this.vel.y / 15, -.72, .69), 6, dt);
     c.deriva = damp(c.deriva, -c.rollio * .6, 5, dt);
     c.ali = damp(c.ali, vola ? 1 : 0, 9, dt);
-    c.bocca = damp(c.bocca, morde ? 1 : -.13, 12, dt);
+    c.muoviBocca(morde, dt, 12);
     c.alza(vola || morde ? 0 : this.st === 'sweep' ? c.alzataColpo : this.quota, dt);
     c.avanzaFrustata();
     root.position.copy(this.pos);
@@ -78,19 +78,33 @@ class Splitjaw extends Player {
     c.posa(dt);
     this.rig.flash(this.hurtT > 0 ? .55 : 0);
     if (menu) return;
-    if (morde && c.bocca > .5) this.colpisci(this.rig.punto(0).addScaledVector(this.fwd(), 1.4), 2);
+    if (morde) {
+      const muso = this.rig.punto(0).addScaledVector(this.fwd(), 1.4);
+      // chiude appena ha qualcuno fra le mascelle, altrimenti a vuoto a fine affondo
+      if (!c.addentato && (this.t < .2 || (c.spalancata && this.aPortata(muso, 2).length))) c.addenta();
+      if (c.scatto) {
+        Snd.play('bite');
+        this.colpisci(muso, 2);
+      }
+    }
     c.colpisci((p, r) => this.colpisci(p, r));
+  }
+  aPortata(p: V3, r: number) { // nemici non ancora colpiti da questo attacco, senza muri in mezzo
+    if (World.solid(p.x, p.y, p.z)) return [];
+    return G.enemies.filter(e => {
+      if (e.dead || this.colpiti.has(e)) return false;
+      const v = e.bersaglio(p).sub(p), l = v.length();
+      return l <= e.radius + r && !(World.ray(p, v.normalize(), l)?.block >= 0);
+    });
   }
   colpisci(p: V3, r: number) {
     const morde = this.st === 'feed';
-    for (const e of G.enemies) {
-      if (e.dead || this.colpiti.has(e)) continue;
-      const at = e.bersaglio(p), v = at.clone().sub(p), l = v.length();
-      if (l > e.radius + r || World.solid(p.x, p.y, p.z) || World.ray(p, v.normalize(), l)?.block >= 0) continue;
+    for (const e of this.aPortata(p, r)) {
       this.colpiti.add(e);
+      const at = e.bersaglio(p);
       const dir = morde ? this.fwd() : V(-this.catena.lato, 0, .4).applyAxisAngle(UP, this.yaw).normalize();
       this.deal(e, morde ? 42 : 36, { at, dir, knock: morde ? 9 : 17 });
-      Snd.play(morde ? 'bite' : 'swing');
+      if (!morde) Snd.play('swing');
     }
   }
 }

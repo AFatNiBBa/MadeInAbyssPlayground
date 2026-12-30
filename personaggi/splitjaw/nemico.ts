@@ -146,6 +146,7 @@ class SplitjawSelvatico extends Enemy {
     this.vel.y = Math.min(0, this.vel.y);
     if (this.t > 0 && l >= .55 && !this.hitN && !(this.ground && l < 2)) return;
     this.ferisce(this.center(), 2.15, 22);
+    this.catena.addenta();
     this.vel.set(0, 0, 0);
     this.riprendiFiato();
   }
@@ -161,8 +162,10 @@ class SplitjawSelvatico extends Enemy {
     const mira = G.player.pos.clone().addScaledVector(G.player.vel, clamp(r / 37, 0, .24)).sub(this.pos).setY(0), giro = (r > 5 ? 4.7 : 1.55) * dt;
     this.yaw += clamp(angDiff(this.yaw, Math.atan2(mira.x, mira.z)), -giro, giro);
     this.verso(this.f(), lerp(Math.min(5, r * .52), clamp(10 + r * 2, 15, 29), smooth(.15, .91, this.catena.bocca)), 13, dt);
-    if (!this.colpito && this.t > 0 && !(this.hitN && this.t < 1.1) && this.f().dot(d) >= -.08) return;
-    Snd.play('bite');
+    // se ha addentato aspetta che le mascelle si chiudano, altrimenti le chiude a vuoto
+    const c = this.catena, mancato = this.t <= 0 || (this.hitN && this.t < 1.1) || this.f().dot(d) < -.08;
+    if (!this.colpito && (c.addentato ? c.serra > 0 : !mancato)) return;
+    if (!c.addentato) c.addenta();
     this.riprendiFiato();
   }
   siProtende({ d, r, dy, dt }: Caccia) {
@@ -173,13 +176,9 @@ class SplitjawSelvatico extends Enemy {
     this.look(d, dt, 9);
     this.verso(d, clamp((r - 3.1) * 3, -3, 10), 10, dt);
     const testa = this.center(), v = G.player.center().sub(testa), l = v.length();
-    if (r >= 5.7 || Math.abs(v.y) >= 2.05 || this.pausa > 0 || this.catena.bocca <= .58) return;
+    if (r >= 5.7 || Math.abs(v.y) >= 2.05 || this.pausa > 0 || !this.catena.spalancata || World.ray(testa, v.normalize(), l)?.block >= 0) return;
     this.colpito = false;
-    if (!(World.ray(testa, v.normalize(), l)?.block >= 0)) this.ferisce(testa.addScaledVector(this.f(), 1.1), 2.48, 22);
-    if (!this.colpito) return;
-    this.pausa = 1.15;
-    this.attesaSotto = 0;
-    Snd.play('bite');
+    if (this.raggiunge(testa.addScaledVector(this.f(), 1.1), 2.48)) this.catena.addenta();
   }
   insegue(C: Caccia) {
     const { d, r, dy, dt } = C, c = this.catena;
@@ -281,10 +280,13 @@ class SplitjawSelvatico extends Enemy {
   }
 
   // ---- colpi e posa ----
-  ferisce(p: V3, r: number, danno: number) { // al massimo una volta per attacco
-    if (this.colpito || this.stT > 0 || this.bloccoT > 0 || this.thrown > 0 || G.player.hp <= 0) return;
+  raggiunge(p: V3, r: number) {
+    if (this.colpito || this.stT > 0 || this.bloccoT > 0 || this.thrown > 0 || G.player.hp <= 0) return false;
     const v = G.player.center().sub(p), l = v.length();
-    if (l > r || World.solid(p.x, p.y, p.z) || World.ray(p, v.normalize(), l)?.block >= 0) return;
+    return l <= r && !World.solid(p.x, p.y, p.z) && !(World.ray(p, v.normalize(), l)?.block >= 0);
+  }
+  ferisce(p: V3, r: number, danno: number) { // al massimo una volta per attacco
+    if (!this.raggiunge(p, r)) return;
     this.colpito = true;
     if (!G.player.hurt(danno * this.power, p)) return;
     FX.hit(p, this.color, true);
@@ -303,15 +305,25 @@ class SplitjawSelvatico extends Enemy {
     c.ali = damp(c.ali, vola ? 1 : 0, 9, dt);
     const b = G.player.center(), r = Math.hypot(b.x - this.pos.x, b.z - this.pos.z), morde = st === 'feed';
     const spalanca = morde || st === 'dive' || (st === 'reach' && r < 6 && this.pausa < .35);
-    c.bocca = damp(c.bocca, spalanca ? 1 : -.13, morde ? 10 : 14, dt);
+    c.muoviBocca(spalanca, dt, morde ? 10 : 14);
     c.alza(this.alzata(b, r), dt);
     c.avanzaFrustata();
     c.posa(dt);
     this.hc = c.testa.y;
     c.colpisci((p, raggio) => this.ferisce(p, raggio + .65, 16));
-    if (!morde || c.bocca <= .72) return;
+    if (c.scatto) this.chiudeLaBocca();
+    if (!morde || c.addentato || !c.spalancata) return;
     const muso = this.rig.punto(0), f = this.f(), v = b.clone().sub(muso);
-    if (v.dot(f) > -.35 && Math.abs(v.y) < 1.9 && !(World.ray(muso, f, 2.1)?.block >= 0)) this.ferisce(muso.addScaledVector(f, 1.38), 1.93, 23);
+    if (v.dot(f) > -.35 && Math.abs(v.y) < 1.9 && !(World.ray(muso, f, 2.1)?.block >= 0) && this.raggiunge(muso.addScaledVector(f, 1.38), 1.93)) c.addenta();
+  }
+  chiudeLaBocca() {
+    Snd.play('bite');
+    if (this.st === 'feed') this.ferisce(this.rig.punto(0).addScaledVector(this.f(), 1.38), 1.93, 23);
+    else if (this.st === 'reach') {
+      this.ferisce(this.center().addScaledVector(this.f(), 1.1), 2.48, 22);
+      this.pausa = this.colpito ? 1.15 : .6;
+      if (this.colpito) this.attesaSotto = 0;
+    }
   }
   alzata(b: V3, r: number) { // b = centro del bersaglio, r = distanza in piano
     const { st, catena: c } = this, y = b.y - this.pos.y;
