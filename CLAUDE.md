@@ -1,6 +1,6 @@
 # Abisso
 
-Gioco 3D a ondate (Three.js, TypeScript compilato in script classici, si apre da `index.html`) con Reg, Bondrewd e Faputa di Made in Abyss. Progetto di fan non commerciale, licenza in `LICENSE.md`. Creature, mondo e interfaccia vengono da Sottomarea, il gioco originale da cui è nato.
+Gioco 3D a ondate (Three.js, TypeScript compilato in script classici, si apre da `index.html`) con Reg, Bondrewd, Faputa e il Crimson Splitjaw di Made in Abyss. Progetto di fan non commerciale, licenza in `LICENSE.md`. Creature, mondo e interfaccia vengono da Sottomarea, il gioco originale da cui è nato.
 
 Versioni recuperabili, come tag git: `sottomarea` (gioco originale con Brina, Madre Ottone, Sciro e Scheggia, e il suo CLAUDE.md) e `prova-abisso` (la prova dei personaggi prima del riordino), `storico-abisso` (le versioni intermedie di quella prova: un commit per ogni vecchio zip di `prove/`). Per vederne un file: `git show prova-abisso:test_abisso/cast.js`.
 
@@ -20,6 +20,9 @@ Versioni recuperabili, come tag git: `sottomarea` (gioco originale con Brina, Ma
 - `personaggi/reg/`: `reg.ts` classe e comandi, `corpo.ts` posa, `presa.ts` braccia estensibili (stati di `hook` descritti in testa), `cavo.ts` disegno dei cavi, `parete.ts`, `sovraccarico.ts`, `inceneritore.ts` (stati di `sparo` in testa), `sfera.ts`.
 - `personaggi/bondrewd/`: `bondrewd.ts`, `corpo.ts`, `far_caress.ts` (fasi: ugello, volo, spinta, aperta, stretta, staccata).
 - `personaggi/faputa/`: `faputa.ts`, `corpo.ts` (passo a sei zampe), `parete.ts` (pareti e soffitti), `posa.js` (generata).
+- `personaggi/splitjaw/`: personaggio e nemico con lo stesso corpo. `catena.ts` (`Catena`: 75 vertebre, postura, contatti, frustata, posa; senza scheletro nel GLB), `terreno.ts` (`Terreno`: gradini, discese, correnti; sostituisce `World.move` tramite `sposta`), `materiali.ts` (colori e shader), `corpo.ts` (`CorpoSplitjaw`, modello condiviso e riserva di corpi), `splitjaw.ts` (giocabile), `nemico.ts` (`SplitjawSelvatico`, stati in testa). Non usa `Corpo3D`: carica il modello con `CHARS.split.carica`.
+- Ciò che distingue lo Splitjaw nel codice comune passa da punti di estensione, mai da controlli sull'id: `sposta`, `sollevabile`, `disponibile` in `Player`; `ingresso`, `bersaglio`, `sposta`, `impegnato` in `Enemy`; `comuni` e `distanza` nella scheda.
+- `personaggi/splitjaw/modello.js` si genera da `blend/splitjaw.blend` con `personaggi/sorgenti/splitjaw.py` (istruzioni in testa): raddrizza il corpo, che nel gioco è piegato da `Catena`, e chiama `alleggerisci.mjs` per ridurre i triangoli.
 - `personaggi/sorgenti/`: script Blender che generano `modello.js` e `posa.js` dagli originali di Sketchfab in `blend/` (`reg`, `bondrewd`, `faputa`: mai modificarli né risalvarli; texture già incorporate, nessun file esterno). Con Blender 4.5.2 il risultato è identico byte per byte: prima `export.py`, poi `posa.py`, che legge il modello generato. `export.py` e `posa.py` scrivono nel gioco, `diag.py` e `arms_test.py` controllano; con `USCITA=<cartella>` scrivono altrove.
 - Attribuzioni e licenze Sketchfab stanno sotto le schede del menu, in `index.html`: vanno conservate. Il modello di Reg è CC BY-NC.
 - Reg e Faputa sono bambini: sempre coperti, mai sessualizzati.
@@ -28,7 +31,7 @@ Versioni recuperabili, come tag git: `sottomarea` (gioco originale con Brina, Ma
 ## Gioco e mondo
 
 - `index.html` carica `js/` (regole, comandi, nemici), poi `grafica/js/`, poi `personaggi/`. `grafica/js/stile.ts` (arena, atmosfera, effetti) e `modelli.ts` (creature) sostituiscono modelli e mondo di `js/models.ts` e `js/world.ts`, che sono quindi in gran parte coperti.
-- `js/vista.ts`: `Vista`, tutto ciò che la telecamera fa oltre a inseguire (zoom, orbita libera, apertura sulla sfera, modalità foto). `js/allenamento.ts`: manichini e ricarica istantanea.
+- `js/vista.ts`: `Vista`, tutto ciò che la telecamera fa oltre a inseguire (zoom, orbita libera, apertura sulla sfera, modalità foto). `js/allenamento.ts`: manichini e ricarica istantanea. `js/duello.ts`: `Duello`, un avversario alla volta al posto delle ondate, vita infinita per entrambi (`Duello.immortali`).
 - `grafica/js/zone.ts`: le sei zone attorno alla città (blocchi, arredo, piante), correnti ascensionali, mappa in alto a destra, nomi dei luoghi, creature bloccate che riemergono. Raggio dell'arena: `RA` in `stile.ts`; griglia: `NX`, `NY` in `js/world.ts`.
 - `grafica/js/esplora.ts`: mondo della modalità Esplora (quattro ripiani, volume a celle `T`, luce calcolata `D`, superfici per blocchi, decorazioni `K`/`DECO`, zone `Z`). `esplora_gioco.ts`: regole, salvataggio (`sottomarea_esplora`), mappa, e gli adattatori di `World`/`Game` attivi solo con `World.aperto`. `NX`/`NY` cambiano con la modalità.
 - I mondi di Esplora sono due oggetti: `Massiccio` (`esplora.ts`) e `Selva` (`selva.ts`); `Esplora` è un `let` che indica quello attivo. `Mondi.L` li elenca nella schermata di scelta; ognuno ha la sua `chiave` di salvataggio. Un mondo nuovo deriva da `Object.create({ ...Massiccio })`, mai dal Massiccio vivo: ne erediterebbe `pronto`, volume e scena. Si ridefiniscono `genera`, `posti`, `contorno`, `glsl`, `luce`, `fauna`, `pulviscolo`, `dopo` e le tabelle `DECO`, `LUCI`, `TINTA` (ricolora gli strati di texture), `SAT`.

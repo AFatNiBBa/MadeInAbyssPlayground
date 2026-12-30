@@ -45,6 +45,7 @@ class Rig {
     const m = new THREE.Mesh(geo, mat); m.position.set(...p as Terna); Array.isArray(s) ? m.scale.set(...s as Terna) : m.scale.setScalar(s); m.rotation.set(...r as Terna); m.castShadow = true; parent.add(m);
     if (ol && !(mat as THREE.Material as THREE.MeshBasicMaterial).isMeshBasicMaterial) m.add(new THREE.Mesh(smoothN(geo), outlineMat())); return m;
   }
+  libera() { } // quando il personaggio lascia la scena
   pose(P: Posa, dt: number, l = 24) { for (const k in this.j) { const t = P[k] || this.rest[k] || [0, 0, 0], r = this.j[k].rotation; r.x = damp(r.x, t[0], l, dt); r.y = damp(r.y, t[1] || 0, l, dt); r.z = damp(r.z, t[2] || 0, l, dt); } }
   flash(v: number, c = 0xffffff) { if (v === this.fl) return; this.fl = v; for (const m of this.mats) { m.emissive.copy(m.userData.e).lerp(col(c), v); m.emissiveIntensity = lerp(m.userData.i, 1, v); } }
 }

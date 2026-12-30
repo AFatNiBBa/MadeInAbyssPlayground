@@ -47,9 +47,11 @@ interface Proiettile {
 interface Anello { p: V3; r: number; v: number; max: number; dmg: number; m: Maglia<THREE.MeshBasicMaterial>; done?: boolean }
 
 interface SchedaPersonaggio {
-  classe: new (id: string) => Player; modello: ModelloPersonaggio; build(): Corpo3D;
+  classe: new (id: string) => Player; build(): Rig;
+  modello?: ModelloPersonaggio; carica?(): Promise<void>; // modello per Corpo3D, oppure caricamento proprio
   name: string; role: string; hp: number; speed: number; salto: number; color: number; desc: string; tip: string;
-  raggi?: boolean; inquadratura?: number;
+  raggi?: boolean; inquadratura?: number; distanza?: number; // distanza della telecamera rispetto al normale
+  comuni?: Dizionario<string | null>;      // comandi comuni (jump, dash) con un altro nome, null se non li ha
   moves: [breve: string, nome: string, tasto: Tasto, ricarica?: number][];
 }
 interface SchedaNemico {

@@ -50,19 +50,20 @@ const Tocco = {
   disponi() { // dopo UI.skills: le caselle delle mosse diventano pulsanti rotondi
     const box = $('skills');
     if (!this.attivo) return;
-    let n = 0;
+    // chi rinuncia a un comando comune (def.comuni) ne lascia il posto alla prima mossa
+    const { moves, comuni = {} } = G.player.def, liberi = [...(comuni.dash === null ? [POSTI.dash as number[]] : []), ...POSTI.mosse];
     for (const e of box.children as Iterable<HTMLElement>) {
       const a = e.dataset.k;
       e.dataset.tocco = a;
-      (e.lastChild as HTMLElement).innerHTML = G.player.def.moves.find(m => m[2] === a)[0].replace('-', '&shy;');
-      this.metti(e, POSTI[a] as number[] || POSTI.mosse[n++]);
+      (e.lastChild as HTMLElement).innerHTML = moves.find(m => m[2] === a)[0].replace('-', '&shy;');
+      this.metti(e, POSTI[a] as number[] || liberi.shift());
     }
     for (const [a, nome] of SERVIZIO) {
-      if ((a === 'ritrai' || a === 'estendi') && !(G.player as Reg).cavi) continue;
+      if ((a === 'ritrai' || a === 'estendi') && !(G.player as Reg).cavi || comuni[a] === null) continue;
       const e = document.createElement('div');
       e.className = 'servizio';
       e.dataset.tocco = a;
-      e.textContent = nome;
+      e.textContent = comuni[a] || nome;
       if (POSTI[a]) this.metti(e, POSTI[a] as number[]);
       box.append(e);
     }

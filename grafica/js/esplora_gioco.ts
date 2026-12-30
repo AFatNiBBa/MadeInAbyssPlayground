@@ -29,9 +29,16 @@ Object.assign(Esplora, {
   async inizia(nuovo) {
     if (this.avvio) return; this.avvio = true; try { await this.entra(nuovo); } finally { this.avvio = false; }
   },
+  // quattro tane vicine alle correnti, lontane fra loro, ospitano uno Splitjaw
+  nidi() {
+    if (this.tane.some(t => t.k.includes('split'))) return;
+    const lontananza = (t: Tana) => Math.min(...this.correnti.map(q => Math.hypot(t.p.x - q.x, t.p.z - q.z) + 5 * Math.abs(t.p.y - q.y))), scelte: Tana[] = [];
+    for (const t of [...this.tane].sort((a, b) => lontananza(a) - lontananza(b))) if (scelte.length < 4 && scelte.every(s => s.p.distanceTo(t.p) >= 85)) scelte.push(t);
+    for (const t of scelte) t.k = ['split'];
+  },
   async entra(nuovo) {
     Snd.init(); if (!this.pronto) { const l = document.createElement('div'); l.id = 'load'; l.style.zIndex = '9'; document.body.appendChild(l); try { await this.costruisci(t => l.textContent = t); } catch (e) { console.error(e); l.textContent = 'Il mondo non si è formato: ' + (e as Error).message; return; } l.remove(); }
-    this.dati = nuovo ? this.vuoto() : Object.assign(this.vuoto(), store.get(this.chiave, {})); Game.clean(); World.usa(false); Esplora = this; World.usa(true); this.ripara(); G.player.dispose(); const P = G.player = Player.crea(Game.sel); Game.wave = 0; Game.clear = true; G.kills = 0; this.tane.forEach(t => { t.fine = Allenamento.manichini ? Infinity : 0; t.e = null; });
+    this.dati = nuovo ? this.vuoto() : Object.assign(this.vuoto(), store.get(this.chiave, {})); Game.clean(); World.usa(false); Esplora = this; World.usa(true); this.ripara(); G.player.dispose(); const P = G.player = Player.crea(Game.sel); Game.wave = 0; Game.clear = true; G.kills = 0; this.nidi(); this.tane.forEach(t => { t.fine = Allenamento.manichini ? Infinity : 0; t.e = null; });
     this.lanterne.forEach((q, i) => { q.on = false; q.b.material = this.spento; q.s.visible = false; if (this.dati.lum.includes(i)) this.pieno(i); }); this.perle.forEach((q, i) => q.m.visible = !this.dati.per.includes(i)); for (const i of this.dati.pot) UPG[i]?.base(P.m, P); P.hp = P.maxhp;
     G.state = 'play'; UI.show('hud'); UI.skills(); this.portaA(this.dati.qui); this.zq = -2; Input.edge = {}; Input.k = {}; Input.grab(); UI.banner(this.nome, Input.testo(`Accendi le ${this.Z.length === 12 ? 'dodici' : 'dieci'} lanterne. {mappa} apre la mappa`)); this.salva();
   },
@@ -57,7 +64,7 @@ Object.assign(Esplora, {
     for (const q of this.correnti) if (Math.hypot(c.x - q.x, c.z - q.z) < 70 && Math.random() < dt * 14) { const a = rand(TAU), r = rand(q.r); FX.dust.emit(V(q.x + Math.cos(a) * r, q.y + rand(q.h * .8), q.z + Math.sin(a) * r), V(0, rand(7, 12), 0), rand(.6, 1.2), rand(.08, .24), 0xe4fffa, { a: .7 }); }
     this.perle.forEach((q, i) => { if (!q.m.visible) return; const v = q.p.distanceTo(c) < 260; q.m.children[0].visible = q.m.children[1].visible = v; if (v) q.m.position.y = q.p.y + Math.sin(t * 2 + i) * .25; });
     if (G.state !== 'play') return; if (P.pos.y < -16) return this.cade(); if (P.ground && (this.ts = (this.ts || 0) - dt) < 0) { this.ts = .5; if ([[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => World.solid(P.pos.x + a * 1.6, P.pos.y - 1, P.pos.z + b * 1.6))) this.sicuro = P.pos.clone(); }
-    let su = false; if (P.hp > 0 && ['norm', 'swing'].includes(P.mode)) for (const q of this.correnti) if (P.pos.y > q.y - 1 && P.pos.y < q.y + q.h && Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < q.r) { su = true; P.vel.y = Math.min(27, Math.max(P.vel.y, 4) + 95 * dt); P.jumps = 2; P.leaping = false; if (!this.su) { Snd.play('leap'); FX.puff(P.pos, 8, 0xdffff6, 5, .8); } } this.su = su;
+    let su = false; if (P.sollevabile()) for (const q of this.correnti) if (P.pos.y > q.y - 1 && P.pos.y < q.y + q.h && Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < q.r) { su = true; P.vel.y = Math.min(27, Math.max(P.vel.y, 4) + 95 * dt); P.jumps = 2; P.leaping = false; if (!this.su) { Snd.play('leap'); FX.puff(P.pos, 8, 0xdffff6, 5, .8); } } this.su = su;
     // luoghi, lanterne, perle
     const zi = this.zona(lv, P.pos.x / 2, P.pos.z / 2); if (zi !== this.zq) { this.tq = (this.tq || 0) + dt; if (this.tq > .5) { this.tq = 0; this.zq = zi; const e = $('luogo'), nome = zi >= 0 ? this.Z[zi].n : this.NOMI[lv]; e.textContent = nome; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); if (zi >= 0 && !this.dati.zone.includes(zi)) { this.dati.zone.push(zi); this.salva(); UI.toast('Nuovo luogo scoperto'); } } } else this.tq = 0;
     for (const q of this.lanterne) if (!q.on && q.p.distanceTo(P.pos) < 4.5) { this.pieno(q.i); this.dati.lum.push(q.i); this.dati.qui = q.i; this.salva(); Snd.play('ignite'); Snd.play('heal'); P.heal(P.maxhp, true); FX.sprite(q.p.clone().add(V(0, 4, 0)), 14, 0xffc070, .6, 'glow'); FX.burst(q.p.clone().add(V(0, 4, 0)), 40, 0xffc070, 12); this.dati.lum.length === this.Z.length ? UI.banner('Tutte le lanterne sono accese', this.FINE) : UI.banner('Lanterna accesa', `${this.dati.lum.length} di ${this.Z.length}`); } else if (q.on && this.dati.qui !== q.i && q.p.distanceTo(P.pos) < 4.5) { this.dati.qui = q.i; this.salva(); UI.toast('Ripartirai da qui'); }

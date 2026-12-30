@@ -59,7 +59,7 @@ const Vista = {
     z.k = damp(z.k, z.meta, 14, real);
     const apertura = sfera ? smooth(0, 1.9, sfera.tempo) * (1 - smooth(2.94, FINE_SFERA, sfera.tempo)) : 0;
     this.extra = damp(this.extra, (RAGGIO_SFERA * 2.1 - this.base) * apertura, apertura ? 12 : 5, real);
-    Cam.dist = this.base * Math.max(1, z.k) + this.extra;
+    Cam.dist = this.base * (G.player.def.distanza || 1) * Math.max(1, z.k) + this.extra;
     if (this.orbita) this.gira360(dt, real); else Cam.update(dt, real);
     // Avvicina anche l'offset di spalla lungo il segmento già libero da ostacoli.
     if (z.k >= 1 || !Cam.f || this.extra >= .1) return;

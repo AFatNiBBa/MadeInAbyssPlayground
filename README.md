@@ -15,6 +15,12 @@ npm run build
 
 Poi aprire `index.html` nel browser. Serve la connessione, perché Three.js viene caricato da jsDelivr. `npm run unico` crea invece `dist/abisso.html`, un unico file che funziona senza rete.
 
+## Duelli e Splitjaw
+
+Dal menu si può sostituire alle ondate un duello: un avversario alla volta, e quando muore ne arriva un altro della stessa specie. La vita infinita vale per entrambi e si cambia anche in pausa.
+
+Il Crimson Splitjaw è sia personaggio sia nemico. Non salta e non scatta: tenendo premuto Alzati o Abbassati sceglie l'altezza del collo, che resta quella al rilascio. Più corpo poggia a terra, più corre. La frustata richiede il collo alzato e un appoggio stabile, e nelle correnti ascensionali sale da solo.
+
 ## Cosa viene da dove
 
 | Parte | Origine | Licenza |
@@ -23,9 +29,10 @@ Poi aprire `index.html` nel browser. Serve la connessione, perché Three.js vien
 | Modello di Reg | [Lerkel, su Sketchfab](https://sketchfab.com/3d-models/reg-made-in-abyss-highpoly-5b2a8b61c7ab414f97100977fe97f569) | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
 | Modello di Bondrewd | [Gh4xt3r, su Sketchfab](https://sketchfab.com/3d-models/bondrewd-4ce7df89b9614a22bd8ba1eaa410a13a) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Modello di Faputa | [kopsinz, su Sketchfab](https://sketchfab.com/3d-models/faputa-made-in-abyss-animatable-bf23cc901cad47e18bb12bfa2d4a37a7) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Modello dello Splitjaw | Generato con IA (GPT Astra 6.3) per questo progetto | [PolyForm Noncommercial 1.0.0](LICENSE.md) |
 | Three.js | [three.js](https://github.com/mrdoob/three.js) | MIT |
 
-I modelli usati dal gioco sono stati modificati: materiali e animazioni adattati al gioco, avambracci di Reg rifatti. Gli originali, solo rinominati, sono in `personaggi/sorgenti/blend/`.
+I modelli usati dal gioco sono stati modificati: materiali e animazioni adattati al gioco, avambracci di Reg rifatti. Gli originali, solo rinominati, sono in `personaggi/sorgenti/blend/`, insieme al sorgente dello Splitjaw.
 
 ## Uso
 
