@@ -1,6 +1,6 @@
 # Abisso
 
-Gioco 3D a ondate (Three.js, TypeScript compilato in script classici, si apre da `index.html`) con Reg, Bondrewd, Faputa e il Crimson Splitjaw di Made in Abyss. Progetto di fan non commerciale, licenza in `LICENSE.md`. Creature, mondo e interfaccia vengono da Sottomarea, il gioco originale da cui è nato.
+Gioco 3D a ondate (Three.js, TypeScript compilato in script classici, si apre da `index.html`) con Reg, Bondrewd, Faputa, il Crimson Splitjaw e il Corpse Weeper di Made in Abyss. Progetto di fan non commerciale, licenza in `LICENSE.md`. Creature, mondo e interfaccia vengono da Sottomarea, il gioco originale da cui è nato.
 
 Versioni recuperabili, come tag git: `sottomarea` (gioco originale con Brina, Madre Ottone, Sciro e Scheggia, e il suo CLAUDE.md) e `prova-abisso` (la prova dei personaggi prima del riordino), `storico-abisso` (le versioni intermedie di quella prova: un commit per ogni vecchio zip di `prove/`). Per vederne un file: `git show prova-abisso:test_abisso/cast.js`.
 
@@ -21,8 +21,9 @@ Versioni recuperabili, come tag git: `sottomarea` (gioco originale con Brina, Ma
 - `personaggi/bondrewd/`: `bondrewd.ts`, `corpo.ts`, `far_caress.ts` (fasi: ugello, volo, spinta, aperta, stretta, staccata).
 - `personaggi/faputa/`: `faputa.ts`, `corpo.ts` (passo a sei zampe), `parete.ts` (pareti e soffitti), `posa.js` (generata).
 - `personaggi/splitjaw/`: personaggio e nemico con lo stesso corpo. `catena.ts` (`Catena`: 75 vertebre, postura, contatti, frustata, posa; senza scheletro nel GLB), `terreno.ts` (`Terreno`: gradini, discese, correnti; sostituisce `World.move` tramite `sposta`), `materiali.ts` (colori e shader), `corpo.ts` (`CorpoSplitjaw`, modello condiviso e riserva di corpi), `splitjaw.ts` (giocabile), `nemico.ts` (`SplitjawSelvatico`, stati in testa). Non usa `Corpo3D`: carica il modello con `CHARS.split.carica`.
-- Ciò che distingue lo Splitjaw nel codice comune passa da punti di estensione, mai da controlli sull'id: `sposta`, `sollevabile`, `disponibile` in `Player`; `ingresso`, `bersaglio`, `sposta`, `impegnato` in `Enemy`; `comuni` e `distanza` nella scheda.
-- `personaggi/splitjaw/modello.js` si genera da `blend/splitjaw.blend` con `personaggi/sorgenti/splitjaw.py` (istruzioni in testa): raddrizza il corpo, che nel gioco è piegato da `Catena`, e chiama `alleggerisci.mjs` per ridurre i triangoli.
+- `personaggi/weeper/`: personaggio e nemico. `corpo.ts` (`CorpoWeeper`: scheletro e animazioni del GLB mescolate con `mostra`; i ritocchi alle ossa passano da `ritocca`, che li annulla al fotogramma dopo), `weeper.ts` (volo, lingua, raffica, richiamo, picchiata), `nemico.ts` (`WeeperSelvatico`: un metodo per ogni stato). Modello da `blend/weeper.blend` con `personaggi/sorgenti/weeper.py`.
+- Ciò che distingue Splitjaw e Corpse Weeper nel codice comune passa da punti di estensione, mai da controlli sull'id: `sposta`, `sollevabile`, `disponibile` in `Player`; `ingresso`, `bersaglio`, `sposta`, `impegnato` in `Enemy`; `comuni` e `distanza` nella scheda.
+- `personaggi/splitjaw/modello.js` si genera da `blend/splitjaw.blend` con `personaggi/sorgenti/splitjaw.py` (istruzioni in testa): raddrizza il corpo, che nel gioco è piegato da `Catena`, e come `weeper.py` chiama `alleggerisci.mjs` per ridurre i triangoli.
 - `personaggi/sorgenti/`: script Blender che generano `modello.js` e `posa.js` dagli originali di Sketchfab in `blend/` (`reg`, `bondrewd`, `faputa`: mai modificarli né risalvarli; texture già incorporate, nessun file esterno). Con Blender 4.5.2 il risultato è identico byte per byte: prima `export.py`, poi `posa.py`, che legge il modello generato. `export.py` e `posa.py` scrivono nel gioco, `diag.py` e `arms_test.py` controllano; con `USCITA=<cartella>` scrivono altrove.
 - Attribuzioni e licenze Sketchfab stanno sotto le schede del menu, in `index.html`: vanno conservate. Il modello di Reg è CC BY-NC.
 - Reg e Faputa sono bambini: sempre coperti, mai sessualizzati.

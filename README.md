@@ -21,6 +21,12 @@ Dal menu si può sostituire alle ondate un duello: un avversario alla volta, e q
 
 Il Crimson Splitjaw è sia personaggio sia nemico. Non salta e non scatta: tenendo premuto Alzati o Abbassati sceglie l'altezza del collo, che resta quella al rilascio. Più corpo poggia a terra, più corre. La frustata richiede il collo alzato e un appoggio stabile, e nelle correnti ascensionali sale da solo.
 
+## Corpse Weeper
+
+Anche lui è sia personaggio sia nemico. Vola tenendo premuto Vola finché ha energia, poi plana. La Raffica d'ali respinge chi ha davanti e lo solleva da terra, la Picchiata si fa solo in volo. Il Richiamo imita una voce: chi lo sente si ferma ad ascoltare e la lingua gli fa molto più male.
+
+Da nemico gira in cerchio dall'alto, rallenta con la sua voce chi non si mette al riparo e si tuffa dove compare il segno. È vulnerabile quando è posato a terra.
+
 ## Cosa viene da dove
 
 | Parte | Origine | Licenza |
@@ -29,10 +35,10 @@ Il Crimson Splitjaw è sia personaggio sia nemico. Non salta e non scatta: tenen
 | Modello di Reg | [Lerkel, su Sketchfab](https://sketchfab.com/3d-models/reg-made-in-abyss-highpoly-5b2a8b61c7ab414f97100977fe97f569) | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
 | Modello di Bondrewd | [Gh4xt3r, su Sketchfab](https://sketchfab.com/3d-models/bondrewd-4ce7df89b9614a22bd8ba1eaa410a13a) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Modello di Faputa | [kopsinz, su Sketchfab](https://sketchfab.com/3d-models/faputa-made-in-abyss-animatable-bf23cc901cad47e18bb12bfa2d4a37a7) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Modello dello Splitjaw | Generato con IA (GPT Astra 6.3) per questo progetto | [PolyForm Noncommercial 1.0.0](LICENSE.md) |
+| Modelli dello Splitjaw e del Corpse Weeper | Generati con IA (GPT Astra 6.3) per questo progetto | [PolyForm Noncommercial 1.0.0](LICENSE.md) |
 | Three.js | [three.js](https://github.com/mrdoob/three.js) | MIT |
 
-I modelli usati dal gioco sono stati modificati: materiali e animazioni adattati al gioco, avambracci di Reg rifatti. Gli originali, solo rinominati, sono in `personaggi/sorgenti/blend/`, insieme al sorgente dello Splitjaw.
+I modelli usati dal gioco sono stati modificati: materiali e animazioni adattati al gioco, avambracci di Reg rifatti. Gli originali, solo rinominati, sono in `personaggi/sorgenti/blend/`, insieme ai sorgenti dello Splitjaw e del Corpse Weeper.
 
 ## Uso
 
