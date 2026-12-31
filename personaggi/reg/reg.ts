@@ -44,6 +44,7 @@ class Reg extends Player {
   get legato() { return !!this.hook?.legato && this.hook.st === 'stuck'; }
   consuma(I: Ingressi) { return I.q; }
   ignora(e: Enemy) { return e === this.lanciando; }
+  trasportabile() { return super.trasportabile() && !this.sparo && !this.sovraccarico && !this.legato; }
   schiva() { if (!this.legato) this.release(); } // la presa resiste a scatti e salti
   muovi(dt: number, dir: V3, mag: number, sp: number, I: Ingressi) {
     switch (this.mode) {

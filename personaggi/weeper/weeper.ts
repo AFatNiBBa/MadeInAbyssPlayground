@@ -1,6 +1,7 @@
 /* Corpse Weeper giocabile. A terra cammina, in aria batte le ali finché dura l'energia e poi plana.
-   Attacchi: affondo (lingua), ali (raffica), richiamo; picchiata è un tuffo, non passa da atk. */
-const LINGUA = 6.2; // portata della lingua dalla testa
+   Attacchi: artigli, affondo (lingua), richiamo. La picchiata non passa da atk: afferra la preda (preda), che resta appesa
+   agli artigli finché non viene lasciata cadere. La lingua serve a nutrirsi: è corta e cura. */
+const LINGUA = 2.8; // portata della lingua dalla testa
 
 // Distanza di c dal tratto che parte da `da` lungo d per l unità
 const distanzaDalTratto = (c: V3, da: V3, d: V3, l: number) => c.distanceTo(da.clone().addScaledVector(d, clamp(c.clone().sub(da).dot(d), 0, l)));
@@ -9,18 +10,22 @@ class Weeper extends Player {
   declare rig: CorpoWeeper;
   batte: boolean; bersagliato: V3;
   picchiata: { d: V3; t: number } | null;
-  ascolta: Map<Enemy, number>; // creature incantate dal richiamo -> fino a quando
+  preda: Enemy | null; presaT: number; zampa: 'L' | 'R' | null;
 
   constructor(id: string) {
     super(id);
-    Object.assign(this, { hw: .85, h: 2.5, picchiata: null, ascolta: new Map() });
+    Object.assign(this, { hw: .85, h: 2.5, picchiata: null, preda: null, presaT: 0, zampa: null });
   }
   center() { return V(this.pos.x, this.pos.y + 1.45, this.pos.z); }
   testa() { return this.pos.clone().addScaledVector(this.fwd(), .9).setY(this.pos.y + (this.ground ? 2.2 : 1.7)); }
   consuma(I: Ingressi) { return !this.ground; }
   disponibile(mossa: string) { return mossa !== 'q' || !this.ground; }
   sollevabile() { return super.sollevabile() && !this.picchiata; }
+  trasportabile() { return false; }
   schiva() { super.schiva(); this.picchiata = null; }
+  ignora(e: Enemy) { return e === this.preda; } // la preda la raggiunge solo la lingua
+  release() { this.molla(); }
+  dispose() { this.molla(); super.dispose(); }
 
   // ---- movimento ----
   muovi(dt: number, dir: V3, mag: number, sp: number, I: Ingressi) {
@@ -38,7 +43,7 @@ class Weeper extends Player {
       this.colpoAla();
     } else if (!terra && I.jump && this.en > 1) {
       this.batte = true;
-      this.en = Math.max(0, this.en - 15 * dt);
+      this.en = Math.max(0, this.en - (this.preda ? 21 : 15) * dt);
       this.vel.y = damp(this.vel.y, 7.5, this.vel.y > 7.5 ? 2.5 : 5, dt); // lo slancio di salti e correnti cala piano
     } else this.vel.y = this.vel.y > -2.4 ? Math.max(-2.4, this.vel.y - (terra ? 38 : 21) * dt) : damp(this.vel.y, -2.4, 5, dt);
     return true;
@@ -68,76 +73,107 @@ class Weeper extends Player {
     const c = this.center(), preda = G.enemies.some(e => !e.dead && !this.ignora(e) && e.bersaglio(c).distanceTo(c) < e.radius + 1.5);
     if (!preda && !this.ground && !this.hitN) return;
     this.picchiata = null;
-    const n = this.area(c.addScaledVector(p.d, 1), 3.3, 42, { heavy: true, knock: 13, up: 5 });
-    FX.ground(this.pos, .6, 0xffd0d4, .35, 5);
+    const presa = G.enemies.filter(e => !e.dead && e.born > .3 && e.trasportabile() && e.bersaglio(c).distanceTo(c) < e.radius + 1.8).sort((a, b) => a.center().distanceTo(c) - b.center().distanceTo(c))[0];
+    const n = this.area(c.addScaledVector(p.d, 1), 2.8, presa ? 24 : 40, { heavy: !presa, knock: presa ? 0 : 11, up: presa ? 0 : 4, bleed: 2 });
+    if (presa && !presa.dead) this.afferra(presa);
+    FX.slash(this.center(), p.d, 2.8, this.def.color, .6);
     FX.puff(this.pos, 14, 0xffffff, 8, 1);
     G.shake(.5);
-    Snd.play('heavy');
+    Snd.play(n ? 'claw' : 'heavy');
     this.vel.set(p.d.x * 6, n ? 12 : 5, p.d.z * 6); // risale di slancio
     this.ground = false;
     this.airT = 1;
   }
 
+  // ---- presa: la preda pende dagli artigli (vincolo sul nemico, prima e dopo il suo passo) ----
+  afferra(e: Enemy) {
+    this.preda = e;
+    this.presaT = 0;
+    e.vincolo = this;
+    Snd.play('latch');
+    UI.toast(Input.testo('Preda afferrata: {q} la lascia cadere, {light} si nutre'));
+  }
+  prima(dt: number) {
+    const e = this.preda;
+    this.presaT += dt;
+    e.vel.set(0, 0, 0);
+    e.bloccoT = Math.max(e.bloccoT, dt + .001);
+  }
+  dopo() {
+    const e = this.preda, k = smooth(0, .35, this.presaT), prima = e.pos.clone();
+    e.pos.lerp(this.pos.clone().setY(this.pos.y - e.h + .45), k);
+    e.pos.y = Math.max(World.y0, e.pos.y);
+    e.rig.root.position.copy(e.pos);
+    if (this.presaT > 7 || this.ground || (this.presaT > .6 && World.box(e))) { e.pos.copy(prima); this.molla(); }
+  }
+  molla() { // la lascia andare senza farle male
+    const e = this.preda;
+    this.preda = null;
+    if (e?.vincolo === this) e.vincolo = null;
+  }
+  lasciaCadere() { // chi cade si fa male, e ne fa a chi sta sotto
+    const e = this.preda;
+    this.molla();
+    this.atk = null;
+    e.thrown = 2.5;
+    e.vel.copy(this.vel).multiplyScalar(.7).setY(-26);
+    this.vel.y = Math.max(this.vel.y, 5); // alleggerito
+    this.cd.q = Math.max(this.cd.q || 0, .6);
+    Snd.play('throw');
+  }
+
   // ---- mosse ----
   mosse(dt: number, I: Ingressi) {
-    for (const [e, fine] of this.ascolta) if (e.dead || G.time > fine) this.ascolta.delete(e);
+    if (this.preda?.dead) this.molla();
     if (this.picchiata || this.dashT > 0) return;
+    if (I.pQ && this.preda) return this.lasciaCadere();
     if (I.pQ && this.ground) UI.toast('La picchiata si fa in volo');
     if (I.pQ && !this.ground && this.ready('q', 2.4, 8)) return this.tuffati(); // interrompe ogni altra mossa
+    const nutriti = (I.heavy || I.pHeavy) || (this.preda && (I.light || I.pLight)); // con una preda gli artigli sono occupati
+    if ((I.light || I.pLight) && !this.preda && (!this.atk || this.atk.name === 'artigli')) this.chainCombo((['L', 'R', null] as const).map(z => () => this.colpisci(z)));
     if (this.atk) return;
     if (I.pE && this.ready('e', 10, 20)) this.attack('richiamo', 1.1, [[.2, () => this.richiama()]]);
-    else if ((I.heavy || I.pHeavy) && this.ready('heavy', 1.5, 10)) this.attack('ali', .6, [[.16, () => this.raffica()]]);
-    else if ((I.light || I.pLight) && this.ready('light', .7)) {
+    else if (nutriti && this.ready('heavy', 1.2)) {
       this.mira();
       this.attack('affondo', .6, [[.27, () => this.lingua()]]);
     }
   }
-  mira() {
-    const m = this.aim(60), da = this.testa(), d = m.point.clone().sub(da), l = Math.min(LINGUA, d.length());
+  colpisci(zampa: 'L' | 'R' | null) { // due artigliate, poi una con entrambe le zampe
+    this.zampa = zampa;
+    this.turn(this.aimDir(this.center()));
+    this.attack('artigli', zampa ? .36 : .52, [[zampa ? .14 : .2, () => this.graffia(!zampa)]]);
+  }
+  graffia(forte: boolean) {
+    const d = this.aimDir(this.center()), c = this.center().addScaledVector(d, 1.5);
     this.turn(d);
+    this.vel.addScaledVector(V(d.x, 0, d.z), this.ground ? (forte ? 9 : 5) : 2);
+    if (!this.ground && this.vel.y < 0) this.vel.y = 1.5;
+    Snd.play('claw');
+    for (const i of forte ? [-1, 0, 1] : [0]) FX.slash(this.center().addScaledVector(d, .5), d, forte ? 2.6 : 2, this.def.color, (this.zampa === 'L' ? 1 : -1) * .7 + i * .4);
+    if (this.area(c, forte ? 2.4 : 1.9, forte ? 25 : 13, { dir: d, knock: forte ? 10 : 3, up: forte ? 4 : 0, heavy: forte, bleed: forte ? 2 : 0 })) Snd.play('hit');
+  }
+  mira() {
+    const da = this.testa(), punto = this.preda ? this.preda.center() : this.aim(60).point, d = punto.clone().sub(da), l = this.preda ? d.length() : Math.min(LINGUA, d.length());
+    if (!this.preda) this.turn(d);
     this.bersagliato = this.testa().addScaledVector(d.normalize(), l);
   }
   lingua() {
     this.mira();
     const da = this.testa(), d = this.bersagliato.clone().sub(da).normalize(), muro = World.ray(da, d, LINGUA), l = muro?.block >= 0 ? muro.dist : LINGUA;
     Snd.play('lingua');
-    let n = 0;
-    for (const e of [...G.enemies]) {
-      const c = e.bersaglio(da);
-      if (e.dead || this.ignora(e) || distanzaDalTratto(c, da, d, l) > e.radius + .35) continue;
-      const incantato = this.ascolta.delete(e); // chi ascolta non si difende
-      this.deal(e, incantato ? 48 : 27, { at: e.near(da), dir: d, knock: 2, heavy: incantato, bleed: 2 });
-      n++;
-    }
-    if (n) { G.stop(.045); G.shake(.2); Snd.play('hit'); }
+    const preda = this.preda || G.enemies.filter(e => !e.dead && distanzaDalTratto(e.bersaglio(da), da, d, l) < e.radius + .35).sort((a, b) => a.center().distanceTo(da) - b.center().distanceTo(da))[0];
+    if (!preda) return;
+    const tolti = this.deal(preda, this.preda ? 40 : 24, { at: preda.near(da), dir: d, knock: this.preda ? 0 : 2, bleed: 2 });
+    this.heal(tolti * .35);
+    G.stop(.045);
+    G.shake(.2);
+    Snd.play('hit');
   }
-  raffica() {
-    const f = this.aimDir(this.center()).setY(0).normalize(), c = this.center();
-    this.turn(f);
-    this.rig.moto.slancio();
-    this.colpoAla();
-    Snd.play('dash');
-    for (let i = 0; i < 26; i++) FX.glow.emit(c.clone().add(randDir().multiplyScalar(1.4)), f.clone().multiplyScalar(rand(12, 24)).add(randDir().multiplyScalar(4)), .4, .3, i % 3 ? 0xffffff : 0xff8890);
-    FX.puff(this.pos.clone().addScaledVector(f, 2), 12, 0xffffff, 9, 1);
-    for (const e of [...G.enemies]) {
-      const v = e.bersaglio(c).sub(c), l = v.length();
-      if (e.dead || this.ignora(e) || l > 8 + e.radius || (l > 2.5 && v.setY(0).normalize().dot(f) < .35)) continue;
-      this.deal(e, 18, { at: e.near(c), dir: f, knock: 24, up: 6, heavy: true });
-    }
-    this.vel.addScaledVector(f, -9); // il contraccolpo lo solleva
-    this.vel.y = Math.max(this.vel.y, 9);
-    this.airT = 1;
-  }
-  richiama() {
+  richiama() { // attira e basta: chi lo sente viene a vedere
     const c = this.testa();
     Snd.play('lamento');
     for (let i = 0; i < 3; i++) G.after(i * .22, () => FX.arc(this.testa(), G.camera.quaternion, .8, 0xffb6c0, .8, true, 14));
-    for (const e of G.enemies) {
-      if (e.dead || this.ignora(e) || e.bersaglio(c).distanceTo(c) > 22) continue;
-      e.stagger(2.6);
-      this.ascolta.set(e, G.time + (e.boss ? .6 : 2.6));
-      FX.sprite(e.center().add(V(0, e.radius + .6, 0)), 1.4, 0xffb6c0, .8, 'glow');
-    }
+    for (const e of G.enemies) if (!e.dead && !e.boss && !this.ignora(e) && e.bersaglio(c).distanceTo(c) < 32) e.esca = { p: this.pos.clone(), t: 5 };
   }
 
   // ---- animazione ----
@@ -148,7 +184,8 @@ class Weeper extends Player {
       batte: this.batte || this.dashT > 0 ? 1 : this.vel.y > 3 ? .7 : 0,
       sguardo: Cam.target?.center(),
       affondo: a?.name === 'affondo' && this.bersagliato ? { k, meta: this.bersagliato } : null,
-      richiamo: a?.name === 'richiamo' ? k : undefined, raffica: a?.name === 'ali' ? k : undefined
+      richiamo: a?.name === 'richiamo' ? k : undefined, colpo: a?.name === 'artigli' ? { k, piede: this.zampa } : null,
+      tesi: picchiata?.t < 1.45, stringe: !!this.preda
     });
     if (rig.moto.scocca && !this.ground) this.colpoAla();
     rig.flash(this.hurtT > 0 ? .55 : 0);
@@ -159,8 +196,8 @@ class Weeper extends Player {
 CHARS.weeper = {
   classe: Weeper, build: () => CorpoWeeper.prendi(), carica: () => CorpoWeeper.carica(),
   name: 'Corpse Weeper', role: 'Imitatore alato', hp: 105, speed: 8, salto: 14, color: 0xff7080, distanza: 1.35,
-  desc: 'Vola finché hai energia, poi plana. Imita le voci per incantare le prede e colpiscile mentre ascoltano.',
+  desc: 'Vola finché hai energia, poi plana. Attira le prede imitando le voci, afferrale in picchiata e lasciale cadere, o nutriti con la lingua.',
   comuni: { jump: 'Vola' },
-  moves: [['Lingua', 'Affondo di lingua', 'light', .7], ['Raffica', 'Raffica d’ali', 'heavy', 1.5], ['Richiamo', 'Richiamo', 'e', 10], ['Picchiata', 'Picchiata', 'q', 2.4]],
-  tip: 'Tieni premuto {jump} per batter le ali. Dopo il richiamo ({e}) la lingua ({light}) fa molto più male a chi sta ascoltando.'
+  moves: [['Artigli', 'Artigli', 'light', 0], ['Lingua', 'Lingua (cura)', 'heavy', 1.2], ['Richiamo', 'Richiamo', 'e', 10], ['Picchiata', 'Picchiata e presa', 'q', 2.4]],
+  tip: 'Tieni premuto {jump} per batter le ali. In volo {q} si tuffa e afferra: premilo di nuovo per lasciar cadere la preda.'
 };

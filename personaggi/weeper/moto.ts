@@ -19,7 +19,9 @@ interface ComandiWeeper {
   picchia?: boolean; morto?: boolean;
   sguardo?: V3 | null;                          // punto da guardare; senza, si guarda attorno
   affondo?: { k: number; meta: V3 } | null;     // k da 0 a 1; la lingua è tutta fuori a .46
-  richiamo?: number; raffica?: number;          // avanzamento da 0 a 1
+  richiamo?: number;                            // avanzamento da 0 a 1
+  colpo?: { k: number; piede: 'L' | 'R' | null } | null; // artigliata, k da 0 a 1: a segno verso .4; senza piede, tutti e due
+  tesi?: boolean; stringe?: boolean;            // in volo: artigli protesi verso la preda, artigli chiusi su di lei
   lanciato?: boolean;                           // la rotazione del corpo la decide altri
 }
 interface PiedeWeeper { s: 'L' | 'R'; k: 1 | -1; fase: number; q: number; durata: number; da: V3; terra: V3; yaw: number; locale: V3; becca: number; stretta: number }
@@ -135,7 +137,7 @@ class MotoWeeper {
     }
   }
 
-  // Colpo d'ala immediato: stacco da terra, raffica.
+  // Colpo d'ala immediato, per staccarsi da terra.
   slancio() { this.battito = 0; this.forza = 1; }
 
   muovi(dt: number, s: ComandiWeeper) {
@@ -206,15 +208,15 @@ class MotoWeeper {
 
   // ---- ali ----
   battuta(dt: number, s: ComandiWeeper, v: number) {
-    const { GIU } = MotoWeeper, raffica = s.raffica !== undefined;
-    const forza = raffica ? 1.2 : s.terra || s.picchia ? 0 : Math.max(s.batte || 0, this.frena * .75);
+    const { GIU } = MotoWeeper;
+    const forza = s.terra || s.picchia ? 0 : Math.max(s.batte || 0, this.frena * .75);
     this.forza = damp(this.forza, forza, forza > this.forza ? 10 : 5, dt);
     const prima = this.battito;
     if (this.forza > .02) this.battito = (this.battito + dt * lerp(1.9, 2.9, clamp(this.forza))) % 1;
     this.scocca = this.battito < prima && this.forza > .35;
     // subito dopo l'atterraggio le ali restano aperte un attimo, poi si richiudono
     const posate = .5 * (1 - smooth(.04, .22, this.tempoTerra));
-    const apertura = s.terra && !raffica ? posate : s.picchia ? .42 : 1;
+    const apertura = s.terra ? posate : s.picchia ? .42 : 1;
     this.apertura = damp(this.apertura, apertura, apertura > this.apertura ? 12 : 6.5, dt);
     this.alzo = damp(this.alzo, s.terra ? 0 : s.picchia ? .3 : .1 + .38 * this.frena, 7, dt);
     this.ventaglio = damp(this.ventaglio, s.terra ? 0 : clamp(this.frena + .5 * (1 - smooth(3, 12, v)) + .25 * this.forza + .1), 7, dt);
@@ -260,7 +262,7 @@ class MotoWeeper {
     bacino.position.y += a * (lerp(.028, -.05, corsa) * meta + .05 * ampio - .06 * corsa + this.molla - .05 * carica + .008 * Math.sin(this.tempo * 2.1)) - this.aria * .1 * this.forza * onda(.12);
     bacino.position.x += a * lerp(.055, .02, corsa) * lato;
     bacino.position.z += a * (-.1 * carica + .16 * lancio);
-    const imbardata = -.09 * Math.cos(TAU * passo) * ampio, inclina = a * (.05 * ampio + .13 * corsa + this.piega - .1 * carica + .2 * lancio) - (s.richiamo !== undefined ? .16 * Math.sin(Math.PI * s.richiamo) : 0);
+    const imbardata = -.09 * Math.cos(TAU * passo) * ampio, inclina = a * (.05 * ampio + .13 * corsa + this.piega - .1 * carica + .2 * lancio) - (s.richiamo !== undefined ? .16 * Math.sin(Math.PI * s.richiamo) : 0) - (s.colpo ? .2 * campana(0, .3, .6, 1, s.colpo.k) : 0);
     this.gira('Pelvis', ASSE_X, inclina);
     this.gira('Pelvis', UP, imbardata);
     this.gira('Pelvis', ASSE_Z, .06 * lato);
@@ -287,7 +289,20 @@ class MotoWeeper {
   zampa(p: PiedeWeeper, dt: number, s: ComandiWeeper, v: number) {
     if (p === this.piedi[0] && s.terra && v > .25) this.passo = (this.passo + dt * this.frequenza(v)) % 1;
     const dir = s.terra ? this.piedeATerra(p, dt, s, v) : this.piedeInVolo(p, dt, s);
+    if (s.colpo && (s.colpo.piede || p.s) === p.s) this.artiglia(p, s, s.colpo.k);
     this.piega2(p, dir);
+  }
+  // La zampa si carica contro il corpo, scatta in avanti ad artigli aperti e si chiude tirando a sé.
+  artiglia(p: PiedeWeeper, s: ComandiWeeper, k: number) {
+    const anca = this.p('Thigh.' + p.s), tira = smooth(.45, .75, k), via = campana(0, .14, .78, 1, k);
+    const m = V(p.k * .04, -.42, .12).lerp(V(p.k * -.04, -.2, .8), smooth(.2, .38, k)).lerp(V(p.k * -.06, -.6, .3), tira).add(anca);
+    p.locale.lerp(m, via);
+    p.becca = lerp(p.becca, lerp(-.75, .7, tira), via);
+    p.stretta = lerp(p.stretta, tira, via);
+    if (!s.terra) return;
+    p.q = -1; // riparte da dove si riappoggia
+    p.terra.copy(this.versoMondo(V(p.k * .36, 0, -.03))).setY(s.pos.y + .09);
+    p.yaw = s.yaw;
   }
   piedeATerra(p: PiedeWeeper, dt: number, s: ComandiWeeper, v: number) {
     const D = this.appoggio(v), cammina = v > .25, f = (this.passo + p.fase) % 1, T = 1 / Math.max(.2, this.frequenza(v)), altro = this.piedi[p.k > 0 ? 1 : 0];
@@ -322,11 +337,13 @@ class MotoWeeper {
   }
   piedeInVolo(p: PiedeWeeper, dt: number, s: ComandiWeeper) {
     const anca = this.p('Thigh.' + p.s), { frena } = this, spinta = s.picchia ? 0 : 1 - smooth(.08, .26, this.tempoAria);
-    const m = V(-p.k * .06, -.16, -.6).lerp(V(p.k * .02, -.52, .42), frena).lerp(V(0, -.74, -.24), spinta).add(anca);
+    const m = V(-p.k * .06, -.16, -.6).lerp(V(p.k * .02, -.52, .42), frena).lerp(V(0, -.74, -.24), spinta);
+    if (s.tesi) m.set(p.k * -.04, -.34, .74); else if (s.stringe) m.set(p.k * -.12, -.78, .06);
+    m.add(anca);
     m.y += .02 * Math.sin(this.tempo * 3 + p.fase * 5);
     p.locale.lerp(m, 1 - Math.exp(-(spinta > .3 ? 26 : 8) * dt));
-    p.becca = damp(p.becca, lerp(2.1, -.35, frena) * (1 - .4 * spinta), 8, dt);
-    p.stretta = damp(p.stretta, .8 * (1 - frena), 8, dt);
+    p.becca = damp(p.becca, s.tesi ? -.6 : s.stringe ? .5 : lerp(2.1, -.35, frena) * (1 - .4 * spinta), 8, dt);
+    p.stretta = damp(p.stretta, s.tesi ? 0 : s.stringe ? 1 : .8 * (1 - frena), s.stringe ? 20 : 8, dt);
     p.q = -1;
     return 0;
   }
@@ -352,7 +369,7 @@ class MotoWeeper {
 
   // Polso: come il piede, resta fermo nel mondo finché regge e poi scavalca in avanti piegando il gomito.
   polso(b: PolsoWeeper, dt: number, s: ComandiWeeper, v: number) {
-    const regge = s.terra && s.raffica === undefined;
+    const regge = s.terra;
     this.carico = damp(this.carico, regge ? 1 : 0, regge ? 7 : 14, dt);
     if (!regge) { b.q = -1; b.terra.copy(this.rig.punto('Carpus.' + b.s)); return; }
     const D = this.appoggio(v), cammina = v > .25, f = (this.passo + b.fase) % 1, T = 1 / Math.max(.2, this.frequenza(v)), altro = this.polsi[b.k > 0 ? 1 : 0];
@@ -429,6 +446,7 @@ class MotoWeeper {
     CorpoWeeper.lingua(this.rig, fuori);
     const o = this.osso('Tongue_01'), da = this.p('Tongue_01'), v = this.versoCorpo(meta).sub(da);
     this.punta('Tongue_01', this.p('Tongue_05').sub(da), v);
-    o.scale.y *= lerp(1, clamp(v.length() / Math.max(.05, this.p('Tongue_05').sub(da).length()), .3, 14), fuori);
+    // la punta sporge oltre l'ultima giuntura: 1,6 volte la distanza fra la prima e l'ultima
+    o.scale.y *= lerp(1, clamp(v.length() / Math.max(.05, this.p('Tongue_05').sub(da).length() * 1.6), .3, 14), fuori);
   }
 }

@@ -1,4 +1,4 @@
-// Corpse Weeper: volo, mosse, richiamo, picchiata; il nemico gira, si tuffa, colpisce e si può evitare al riparo
+// Corpse Weeper: volo, artigli, lingua, richiamo, presa in picchiata; il nemico afferra, artiglia e caccia in coppia
 ZONE.correnti = [];
 {
   const p = nuova('weeper', { ricarica: false });
@@ -19,33 +19,54 @@ ZONE.correnti = [];
   const p = nuova('weeper', { ricarica: false });
   World.grid.fill(-1);
   avanza(.3);
-  const preda = bersaglio(p, 5), vita = preda.hp;
+  const preda = bersaglio(p, 2.4);
   preda.born = 1;
   Cam.target = preda;
-  premi('pLight');
-  avanza(.8);
-  const normale = vita - preda.hp;
-  ok(normale > 0, 'la lingua arriva a cinque metri');
-  premi('pE');
-  avanza(1.2);
-  ok(p.ascolta.has(preda) && preda.stT > 0, 'il richiamo incanta');
-  const prima = preda.hp;
-  p.en = 100;
-  premi('pLight');
-  avanza(.7);
-  ok(prima - preda.hp > normale * 1.3 && !p.ascolta.has(preda), 'chi ascolta subisce di più, una volta');
+  let vita = preda.hp;
+  for (let i = 0; i < 3; i++) { premi('pLight'); avanza(.4); }
+  ok(vita - preda.hp > 25 && p.combo >= 2, 'artigli in serie');
+  preda.hp = preda.maxhp = 400;
+  preda.pos.set(0, .01, p.pos.z + 6);
+  preda.vel.set(0, 0, 0);
+  preda.bleedT = 0;
+  vita = preda.hp;
   premi('pHeavy');
-  avanza(.35);
-  ok(!p.ground && p.vel.y > 0, 'la raffica lo solleva');
-  p.pos.y = 14;
+  avanza(.7);
+  ok(preda.hp === vita, 'la lingua non arriva a sei metri');
+  p.en = 100;
+  premi('pE');
+  avanza(.3);
+  ok(preda.esca && preda.stT <= 0 && !(preda.bloccoT > 0), 'il richiamo attira senza altri effetti');
+  avanza(1);
+  preda.esca = null;
+  // picchiata, presa, lingua, caduta
+  p.pos.set(0, 14, 0);
+  p.vel.set(0, 0, 0);
+  p.ground = false;
+  preda.pos.set(0, .01, 8);
   p.cd.q = 0;
-  const alta = preda.hp;
+  p.en = 100;
+  p.hp = p.maxhp - 50;
+  avanza(1 / 60);
   premi('pQ');
   ok(p.picchiata, 'picchiata');
-  avanza(1.2);
-  ok(!p.picchiata && preda.hp < alta, 'la picchiata colpisce e finisce');
+  avanza(1, { jump: true });
+  ok(p.preda === preda && preda.vincolo === p, 'la picchiata afferra');
+  avanza(1, { jump: true });
+  ok(preda.pos.y > 2 && Math.hypot(preda.pos.x - p.pos.x, preda.pos.z - p.pos.z) < .5, 'la preda viene sollevata');
+  vita = preda.hp;
+  const mia = p.hp;
+  premi('pLight', { jump: true });
+  avanza(.6, { jump: true });
+  ok(preda.hp < vita && p.hp > mia, 'la lingua nutre');
+  vita = preda.hp;
+  preda.bleedT = 0;
+  premi('pQ');
+  ok(!p.preda && !preda.vincolo && preda.thrown > 0, 'la lascia cadere');
+  avanza(1.6);
+  ok(preda.hp < vita - 20 && preda.pos.y < 1, 'cadendo si fa male');
   Cam.target = null;
-  verificato('lingua, richiamo, raffica e picchiata');
+  verificato('artigli, lingua, richiamo, presa');
 }
 {
   const p = nuova('reg');
@@ -53,26 +74,47 @@ ZONE.correnti = [];
   p.maxhp = p.hp = 1e5;
   const e = new KIND.weeper(V(10, 0, 10), 1), stati = new Set();
   G.enemies.push(e);
-  for (let i = 0; i < 60 * 45; i++) { avanza(1 / 60); stati.add(e.st); }
-  for (const s of ['gira', 'mira', 'picchia', 'terra', 'affondo', 'raffica', 'richiamo']) ok(stati.has(s), 'stato ' + s);
-  ok(p.hp < 1e5, 'ferisce chi sta fermo');
+  let alto = 0, rallentato = 0;
+  for (let i = 0; i < 60 * 60; i++) { avanza(1 / 60); stati.add(e.st); rallentato = Math.max(rallentato, p.slowed); if (p.preso) alto = Math.max(alto, p.pos.y); }
+  for (const s of ['gira', 'mira', 'picchia', 'solleva', 'richiamo']) ok(stati.has(s), 'stato ' + s);
+  ok(p.hp < 1e5 && alto > 4, `afferra chi sta fermo e lo solleva (${alto.toFixed(1)})`);
+  ok(!rallentato, 'la voce non rallenta');
   ok(Number.isFinite(e.pos.y) && e.pos.y < 40, 'resta nel mondo');
-  // un muro in mezzo ripara dalla voce
-  p.slowed = 0;
+  // ci si libera con uno scatto o colpendolo
+  const prendi = () => { avanza(1); p.pos.set(0, 6, 0); p.dashT = p.cd.dash = p.inv = 0; p.mode = 'norm'; e.stT = 0; e.pos.set(0, 8, 0); e.afferra(p); avanza(.2); ok(p.preso === e, 'preso'); };
+  prendi();
+  premi('pDash');
+  ok(!p.preso, 'lo scatto libera');
+  prendi();
+  e.hit(5);
+  avanza(.05);
+  ok(!p.preso, 'colpirlo libera');
+  // posato vicino: artigli, poi riparte
   p.pos.set(0, .01, 0);
-  e.pos.set(0, .01, 9);
-  for (let x = -4; x <= 4; x += 2) for (let y = 0; y < 5; y++) World.grid[World.id(World.c(x), y, World.c(5))] = 0;
-  e.inizia('richiamo', 1.5);
-  avanza(1.2);
-  ok(p.slowed <= 0, 'il muro ripara dalla voce');
-  World.grid.fill(-1);
-  p.pos.set(0, .01, 0);
-  e.pos.set(0, .01, 9);
-  e.inizia('richiamo', 1.5);
-  avanza(1.2);
-  ok(p.slowed > 0, 'allo scoperto rallenta');
+  avanza(1);
+  e.pos.set(0, .01, 2.6);
+  e.stT = 0;
+  e.graffi = 0;
+  e.inizia('terra', .1);
+  p.inv = 0;
+  const vita = p.hp;
+  stati.clear();
+  for (let i = 0; i < 60 * 4; i++) { avanza(1 / 60); stati.add(e.st); }
+  ok(stati.has('artigli') && stati.has('riparte') && p.hp < vita, 'artiglia e riparte');
+  // in coppia: mai due tuffi insieme, e si tengono lontani
+  const f = new KIND.weeper(V(-10, 0, 10), 1);
+  G.enemies.push(f);
+  let insieme = 0, colpi = 0;
+  for (let i = 0; i < 60 * 40; i++) {
+    avanza(1 / 60);
+    const n = [e, f].filter(q => ['mira', 'picchia', 'solleva'].includes(q.st)).length;
+    if (n === 2) insieme++;
+    if (n) colpi++;
+  }
+  ok(colpi > 100 && insieme < 60, `in coppia attaccano a turno (${insieme}/${colpi})`);
   e.remove();
-  verificato('nemico: stati, danni e riparo dalla voce');
+  f.remove();
+  verificato('nemico: presa, artigli, coppia');
 }
 {
   // il movimento: piedi fermi quando appoggiano, testa che si ferma a ogni passo, lingua che rientra
@@ -112,7 +154,7 @@ ZONE.correnti = [];
   }
   const meta = pos.clone().add(V(0, 1.2, 5)), fermo = V();
   let vicina = 9;
-  for (let k = 0; k <= 1; k += dt / .6) { m.muovi(dt, { pos, vel: fermo, yaw: 0, terra: true, affondo: { k, meta } }); vicina = Math.min(vicina, r.punto('Tongue_05').distanceTo(meta)); }
+  for (let k = 0; k <= 1; k += dt / .6) { m.muovi(dt, { pos, vel: fermo, yaw: 0, terra: true, affondo: { k, meta } }); { const a = r.punto('Tongue_01'); vicina = Math.min(vicina, r.punto('Tongue_05').sub(a).multiplyScalar(1.6).add(a).distanceTo(meta)); } }
   ok(vicina < .3, 'la lingua tocca il bersaglio (' + vicina.toFixed(2) + ')');
   m.muovi(dt, { pos, vel: fermo, yaw: 0, terra: true });
   ok(r.punto('Tongue_05').distanceTo(r.punto('Head')) < 1.2, 'la lingua rientra');

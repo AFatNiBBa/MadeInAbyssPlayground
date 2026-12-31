@@ -29,17 +29,17 @@ Object.assign(Esplora, {
   async inizia(nuovo) {
     if (this.avvio) return; this.avvio = true; try { await this.entra(nuovo); } finally { this.avvio = false; }
   },
-  // otto tane lontane fra loro ospitano una creatura rara: quattro Splitjaw vicino alle correnti, quattro Corpse Weeper più in alto che si può
+  // otto tane lontane fra loro ospitano una creatura rara: quattro Splitjaw vicino alle correnti, quattro coppie di Corpse Weeper più in alto che si può
   nidi() {
     if (this.tane.some(t => t.k.includes('split'))) return;
     const lontananza = (t: Tana) => Math.min(...this.correnti.map(q => Math.hypot(t.p.x - q.x, t.p.z - q.z) + 5 * Math.abs(t.p.y - q.y)));
-    const popola = (k: string, voto: (t: Tana) => number) => {
+    const popola = (branco: string[], voto: (t: Tana) => number) => {
       const scelte: Tana[] = [], libere = this.tane.filter(t => !t.k.includes('split'));
       for (const t of libere.sort((a, b) => voto(a) - voto(b))) if (scelte.length < 4 && scelte.every(s => s.p.distanceTo(t.p) >= 85)) scelte.push(t);
-      for (const t of scelte) t.k = [k];
+      for (const t of scelte) t.k = branco;
     };
-    popola('split', lontananza);
-    popola('weeper', t => -t.p.y);
+    popola(['split'], lontananza);
+    popola(['weeper', 'weeper'], t => -t.p.y); // cacciano in coppia
   },
   async entra(nuovo) {
     Snd.init(); if (!this.pronto) { const l = document.createElement('div'); l.id = 'load'; l.style.zIndex = '9'; document.body.appendChild(l); try { await this.costruisci(t => l.textContent = t); } catch (e) { console.error(e); l.textContent = 'Il mondo non si è formato: ' + (e as Error).message; return; } l.remove(); }

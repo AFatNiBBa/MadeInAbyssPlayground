@@ -14,6 +14,7 @@ class Splitjaw extends Player {
   sposta(dt: number) { Terreno.striscia(this.catena, dt); }
   scatta() { }
   atterra() { }
+  trasportabile() { return false; }
   sollevabile() { return false; } // nelle correnti sale da solo, vedi muovi
   disponibile(mossa: string) { return mossa !== 'heavy' || this.catena.puoFrustare; }
 

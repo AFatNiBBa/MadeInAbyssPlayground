@@ -23,9 +23,9 @@ Il Crimson Splitjaw è sia personaggio sia nemico. Non salta e non scatta: tenen
 
 ## Corpse Weeper
 
-Anche lui è sia personaggio sia nemico. Vola tenendo premuto Vola finché ha energia, poi plana. La Raffica d'ali respinge chi ha davanti e lo solleva da terra, la Picchiata si fa solo in volo. Il Richiamo imita una voce: chi lo sente si ferma ad ascoltare e la lingua gli fa molto più male.
+Anche lui è sia personaggio sia nemico. Vola tenendo premuto Vola finché ha energia, poi plana. Colpisce con gli artigli. La Picchiata, solo in volo, afferra le prede non troppo grosse e le porta via: ripetendola le lascia cadere, facendo male a loro e a chi sta sotto. La lingua è corta e serve a nutrirsi: ferisce la preda e cura. Il Richiamo imita una voce e attira chi la sente, senza altri effetti.
 
-Da nemico gira in cerchio dall'alto, rallenta con la sua voce chi non si mette al riparo e si tuffa dove compare il segno. È vulnerabile quando è posato a terra.
+Da nemico caccia in coppia (tranne nei duelli): gira in cerchio dall'alto, si tuffa dove compare il segno e, se prende il giocatore, lo solleva. Ci si libera con uno scatto o colpendolo. È vulnerabile quando è posato a terra.
 
 ## Cosa viene da dove
 

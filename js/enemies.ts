@@ -5,6 +5,7 @@ class Enemy {
   stT: number; bloccoT: number; bleedT: number; burnT: number; dt0: number; thrown: number; born: number; speed: number; orbit: number; dmin: number;
   ferma: number; showT: number; glowT: number; n: number; sal: number; side: number; avoid: number; name: string; st: string; build: () => Rig;
   pos: V3; vel: V3; mark: V3; av: V3; rig: Rig; vincolo: Vincolo | null; bar: HTMLDivElement; hitN: V3 | null; tana: Tana;
+  esca: { p: V3; t: number } | null; // voce che lo attira: dove, e per quanto ancora
   free?(): void; // toglie ciò che la creatura lascia nel mondo
   // dove nasce, a partire dal punto scelto per l'ondata
   static ingresso(p: V3, lv: number) { return p; }
@@ -22,11 +23,22 @@ class Enemy {
   mod(d: number, o: OpzioniColpo) { return d; }
   sposta(dt: number) { World.move(this, dt); }
   impegnato() { return false; } // sta facendo qualcosa che lo tiene lontano: non va riportato vicino al giocatore
-  // un passo di gioco: vincolo = presa che lo trattiene (Far Caress), poi il cavo di Reg
+  trasportabile() { return !this.boss && !this.heavyW && !this.vincolo && !(this.thrown > 0); } // una creatura alata può sollevarlo
+  // Attirato da una voce: finché non ha altro da fare va a vedere da dove viene.
+  libero() { return this.st === 'idle'; }
+  attirato(dt: number) {
+    const { p } = this.esca, d = p.clone().sub(this.pos), l = d.setY(0).length();
+    if (l < 2.5 || (this.esca.t -= dt) <= 0) { this.esca = null; return; }
+    d.divideScalar(l);
+    if (!this.fly) return this.walk(d, 6, dt);
+    this.look(d, dt);
+    this.vel.lerp(d.multiplyScalar(7).setY(clamp(p.y + 1.5 - this.pos.y, -4, 4)), 1 - Math.exp(-3 * dt));
+  }
+  // un passo di gioco: vincolo = presa che lo trattiene (Far Caress, artigli), poi il cavo di Reg
   passo(dt: number) { const v = this.vincolo; v?.prima(dt); this.update(dt); if (this.dead) return; v?.dopo(); G.player.seguiNemico(this, dt); }
   dissolvi() { if (Duello.immortali) return; this.hp = 0; this.die(); }
   hit(dmg: number, o: OpzioniColpo = {}) {
-    if (this.dead || this.born < .3) return 0; const p = o.at || this.near(o.from || this.center()); dmg = this.mod(dmg, o); if (!Duello.immortali) this.hp -= dmg; this.fl = .1; this.showT = 3; if (o.bleed) this.bleedT = o.bleed; if (o.burn) this.burnT = o.burn;
+    if (this.dead || this.born < .3) return 0; if (!o.dot) this.esca = null; const p = o.at || this.near(o.from || this.center()); dmg = this.mod(dmg, o); if (!Duello.immortali) this.hp -= dmg; this.fl = .1; this.showT = 3; if (o.bleed) this.bleedT = o.bleed; if (o.burn) this.burnT = o.burn;
     if (!o.dot) { const c = o.color || G.player.def.color; o.tick ? (FX.sprite(p, 1.7, c, .1), FX.burst(p, 4, c, 7)) : FX.hit(p, o.crit ? 0xffffff : c, o.heavy); if (o.knock && !this.boss) { const d = o.dir ? o.dir.clone() : this.center().sub(o.from); d.y = 0; d.normalize(); this.vel.addScaledVector(d, o.knock * (this.heavyW ? .3 : 1)); if (o.up) this.vel.y += o.up * (this.heavyW ? .3 : 1); } if (!o.tick && !this.heavyW) this.stT = Math.max(this.stT, o.heavy ? .5 : .22); }
     FX.number(p, Math.round(dmg), o.crit ? 'crit' : o.dot ? 'dot' : dmg > 28 ? 'big' : ''); if (this.hp <= 0) this.die(); return dmg;
   }
@@ -47,7 +59,7 @@ class Enemy {
     if (this.thrown > 0) {
       this.thrown -= dt; const v = this.vel.clone(); this.sposta(dt); this.rig.root.rotation.x += dt * 14; FX.glow.emit(this.center(), V(), .35, .6, this.color); const o = G.enemies.find(e => e !== this && !e.dead && e.center().distanceTo(this.center()) < e.radius + this.radius); if (o || this.hitN || (this.ground && v.y < 1) || this.thrown <= 0) { this.thrown = 0; this.rig.root.rotation.x = 0; const c = this.center(); FX.hit(c, 0xffc080, true); FX.ground(this.pos, 1, 0xffc080, .4, 4); G.shake(.6); G.stop(.08); Snd.play('heavy'); for (const e of [...G.enemies]) if (!e.dead && (e === this || e.center().distanceTo(c) < 3.8 + e.radius)) G.player.deal(e, e === this ? 38 : 46, { heavy: true, knock: 10, from: c }); if (!this.dead) this.vel.multiplyScalar(-.15); }
     } else {
-      this.rig.root.rotation.z = 0; const stop = bloccato || this.stT > 0; this.stT -= dt; if (this.born > .5 && G.player.hp > 0) { if (!stop || (this.boss && this.stT <= 0)) this.ai(bloccato ? dt * .35 : dt); else { this.vel.x = damp(this.vel.x, 0, 5, dt); this.vel.z = damp(this.vel.z, 0, 5, dt); if (this.fly) this.vel.y = damp(this.vel.y, bloccato && !this.boss ? -6 : 0, 5, dt); } }
+      this.rig.root.rotation.z = 0; const stop = bloccato || this.stT > 0; this.stT -= dt; if (this.born > .5 && G.player.hp > 0) { if (!stop || (this.boss && this.stT <= 0)) this.esca && this.libero() ? this.attirato(dt) : this.ai(bloccato ? dt * .35 : dt); else { this.vel.x = damp(this.vel.x, 0, 5, dt); this.vel.z = damp(this.vel.z, 0, 5, dt); if (this.fly) this.vel.y = damp(this.vel.y, bloccato && !this.boss ? -6 : 0, 5, dt); } }
       if (!this.fly) this.vel.y -= this.grav * dt; if (this.ghost) this.pos.addScaledVector(this.vel, dt); else this.sposta(dt);
     }
     this.speed = Math.hypot(this.vel.x, this.vel.z); this.rig.root.position.copy(this.pos); this.rig.root.rotation.y = this.yaw; this.rig.root.scale.setScalar(smooth(0, .5, this.born) * (this.size || 1)); this.rig.flash(this.fl > 0 ? .85 : this.glowT > 0 ? .45 : 0, this.fl > 0 ? 0xffffff : 0xff6030); this.glowT = (this.glowT || 0) - dt; this.anim(dt);
