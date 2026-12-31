@@ -5,7 +5,7 @@ const Cfg = Object.assign({ quality: matchMedia('(pointer:coarse)').matches ? 'm
 const Cam = {
   yaw: 0, pitch: -.12, dist: 7.2, dir: null, target: null, fov: 68, kick: 0,
   turn(x, y) { if (this.target) { x *= .2; y *= .2; } this.yaw -= x; this.pitch = clamp(this.pitch - y, -1.35, 1.25); },
-  toggleLock() { if (this.target) { this.target = null; return; } let b = null, s = 1e9; for (const e of G.enemies) { if (e.dead) continue; const d = e.center().sub(G.camera.position), L = d.length(), a = d.normalize().angleTo(this.dir); if (a < 1.1 && a * 25 + L < s) { s = a * 25 + L; b = e; } } this.target = b; if (b) Snd.play('ui'); },
+  toggleLock() { if (this.target) { this.target = null; return; } let b = null, s = 1e9; for (const e of G.enemies) { if (e.dead) continue; const d = e.center().sub(Vista.origineMira(G.player)), L = d.length(), a = d.normalize().angleTo(this.dir); if ((a < 1.1 || Vista.orbita) && a * 25 + L < s) { s = a * 25 + L; b = e; } } this.target = b; if (b) Snd.play('ui'); },
   update(dt, real) {
     const P = G.player, c = G.camera; if (this.target?.dead) this.target = null; const f0 = P.center();
     if (this.target) { const d = this.target.center().sub(f0), y = Math.atan2(d.x, d.z), p = Math.atan2(d.y - .4, Math.hypot(d.x, d.z)); this.yaw += angDiff(this.yaw, y) * (1 - Math.exp(-7 * real)); this.pitch = damp(this.pitch, clamp(p - .05, -.9, .9), 7, real); }

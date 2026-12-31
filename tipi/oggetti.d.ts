@@ -293,7 +293,16 @@ interface GestioneVista {
   update(dt: number, real: number): void;
   scollega(on: boolean): void;
   commutaOrbita(): void;
-  miraAvanti(): void;
+  miraAlPunto(): void;
+  sottoSchermo(x: number, y: number, oltre?: boolean): V3;
+  sulMirino(x: number, y: number): boolean;
+  trascina(x: number, y: number): void;
+  segno(): void;
+  nascondiSegno(): void;
+  mirino: V3;
+  schermo: { x: number; y: number } | null;
+  tenuta: { mossa: number } | null; // Mira tenuto premuto: quanto ha spostato il mirino
+  puntini: THREE.Points;
   readonly direzione: number;
   gira360(dt: number, real: number): void;
   gira(x: number, y: number): void;
