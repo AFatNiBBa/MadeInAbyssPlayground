@@ -124,7 +124,7 @@ class Bondrewd extends Player {
     this.en -= 20 * dt;
     this.rig.root.updateMatrixWorld(true);
     const o = this.rig.visiera.getWorldPosition(V()), d = this.aimDir(o), h = World.ray(o, d, 60), L = h ? h.dist : 60;
-    this.turn(d);
+    this.turn(this.aimDir(this.center())); // dal centro e non dalla visiera: con la vista scollegata il mirino segue lui, e girerebbe su sé stesso
     if (!this.wasBeam) Snd.play('ignite');
     for (const [m, k] of [[this.beamA, .15], [this.beamB, .06]] as [MagliaShader, number][]) {
       const u = m.material.uniforms;

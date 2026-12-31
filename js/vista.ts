@@ -69,7 +69,10 @@ const Vista = {
     c.updateMatrixWorld();
   },
 
-  // ---- orbita: cambia solo l'inquadratura, mai gli assi di gioco ----
+  // ---- orbita (pulsante Vista) ----
+  // Serve a guardare le azioni da ogni lato: cambia solo l'inquadratura, mai il mirino, la direzione del personaggio o gli
+  // assi dei comandi. Il mirino diventa ciò che il personaggio ha davanti. Per questo ogni azione si dirige con
+  // Player.aim, Cam.dir, Cam.yaw o Vista.origineMira, mai con la posizione o l'orientamento di G.camera.
   scollega(on) {
     if (on) {
       this.orbita = { yaw: Cam.yaw, pitch: Cam.pitch };

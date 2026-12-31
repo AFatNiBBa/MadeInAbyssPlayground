@@ -146,7 +146,7 @@ class Weeper extends Player {
     this.attack('artigli', zampa ? .36 : .52, [[zampa ? .14 : .2, () => this.graffia(!zampa)]]);
   }
   graffia(forte: boolean) {
-    const { d, f } = this.punta(this.center()), c = this.center().addScaledVector(d.normalize(), 1.5);
+    const { d, f } = this.punta(this.center()), c = this.center().addScaledVector(d, 1.5);
     this.turn(f);
     this.vel.addScaledVector(V(d.x, 0, d.z), this.ground ? (forte ? 9 : 5) : 2);
     if (!this.ground && this.vel.y < 0) this.vel.y = 1.5;
@@ -154,14 +154,10 @@ class Weeper extends Player {
     for (const i of forte ? [-1, 0, 1] : [0]) FX.slash(this.center().addScaledVector(d, .5), d, forte ? 2.6 : 2, this.def.color, (this.zampa === 'L' ? 1 : -1) * .7 + i * .4);
     if (this.area(c, forte ? 2.4 : 1.9, forte ? 25 : 13, { dir: d, knock: forte ? 10 : 3, up: forte ? 4 : 0, heavy: forte, bleed: forte ? 2 : 0 })) Snd.play('hit');
   }
-  // Dove colpire partendo da `da`, e da che parte girare il corpo. Senza un nemico il corpo segue la vista: il punto mirato
-  // guardando in basso è accanto ai piedi, e girarsi verso di lui lo farebbe voltare di scatto.
+  // Artigli e picchiata vanno verso il mirino con tutto il corpo. d: direzione del colpo, f: da che parte girarsi.
   punta(da: V3) {
-    const m = this.aim(60), e = m.type === 'enemy' ? m.e : null, d = m.point.clone().sub(da), f = e ? e.center().sub(this.pos).setY(0) : V();
-    if (f.length() < .8) f.copy(Cam.dir).setY(0);
-    f.normalize();
-    if (!e) { const { y } = d; d.copy(f).multiplyScalar(Math.max(d.dot(f), .35 * Math.abs(y))).setY(y); } // sempre davanti a sé
-    return { e, d, f };
+    const { point } = this.aim(60), f = point.clone().sub(this.pos).setY(0);
+    return { d: point.clone().sub(da).normalize(), f: f.length() < .8 ? this.fwd() : f.normalize() }; // ai propri piedi non ci si gira
   }
   // La lingua va dove punta il mirino: ci arriva la testa, e il corpo gira solo di quanto il collo non basta.
   mira() {
@@ -201,8 +197,9 @@ class Weeper extends Player {
   // ---- animazione ----
   animate(dt: number, mag: number) {
     const { rig, atk: a, picchiata } = this, k = a ? clamp(a.t / a.dur) : 0, menu = G.state === 'menu';
+    const rapido = (a?.name === 'affondo' ? 10 : 18) * dt; // la testa si volta con calma, il corpo che colpisce no
     this.volto ??= this.face;
-    this.volto += clamp(angDiff(this.volto, this.face) * (1 - Math.exp(-22 * dt)), -10 * dt, 10 * dt);
+    this.volto += clamp(angDiff(this.volto, this.face) * (1 - Math.exp(-22 * dt)), -rapido, rapido);
     if (a?.name === 'affondo') this.segui();
     rig.moto.muovi(dt, {
       pos: this.pos, vel: menu ? V() : this.vel, yaw: this.volto, terra: menu || this.ground, picchia: !!picchiata, morto: this.hp <= 0,

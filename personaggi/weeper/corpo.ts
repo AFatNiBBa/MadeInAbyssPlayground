@@ -7,6 +7,7 @@ class CorpoWeeper extends Rig {
   static riserva: CorpoWeeper[] = []; // corpi liberi
   model: THREE.Group; ossa: Ossa; moto: MotoWeeper;
   materiali: THREE.MeshStandardMaterial[]; luci: THREE.Color[];
+  origine: { o: THREE.Bone; p: V3; q: THREE.Quaternion; s: V3 }[]; // ossa come escono dal modello
 
   static async carica() {
     const { clone } = await import('three/addons/utils/SkeletonUtils.js');
@@ -64,6 +65,8 @@ class CorpoWeeper extends Rig {
     r.root.scale.setScalar(1);
     r.root.visible = true; // chi l'ha lasciato poteva essere a metà di un lampeggio
     r.flash(0);
+    // un corpo riusato ha ancora l'ultima posa: MotoWeeper misura le ossa, quindi deve trovarle come nel modello
+    for (const { o, p, q, s } of r.origine) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(s); }
     r.moto = new MotoWeeper(r); // il movimento riparte da capo con ogni nuova vita
     return r;
   }
@@ -74,6 +77,7 @@ class CorpoWeeper extends Rig {
     this.model = CorpoWeeper.copia();
     this.root.add(this.model);
     this.ossa = Corpo3D.ossa(this.model);
+    this.origine = [...this.ossa.values()].map(o => ({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
     const vesti = new Map<THREE.Material, THREE.MeshStandardMaterial>(); // materiali propri, per lampeggiare da solo
     this.model.traverse(o => {
       const m = o as Maglia<THREE.MeshStandardMaterial>;

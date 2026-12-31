@@ -98,6 +98,15 @@ ZONE.correnti = [];
   premi('pHeavy');
   avanza(.4);
   ok(Math.abs(p.face) < .05, 'ai propri piedi china solo la testa');
+  // gli artigli invece girano tutto il corpo verso il mirino
+  for (const gradi of [90, 180]) {
+    const p = nuova('weeper', { ricarica: false }), a = gradi / 57.3;
+    p.face = 0;
+    p.aim = () => ({ type: 'ground', point: p.pos.clone().add(V(Math.sin(a) * 3, 0, Math.cos(a) * 3)) });
+    premi('pLight');
+    avanza(.3);
+    ok(Math.abs(angDiff(p.volto, a)) < .1, `artigli verso il mirino a ${gradi}°`);
+  }
   verificato('la testa segue il mirino, il corpo quanto basta');
 }
 {
@@ -147,6 +156,21 @@ ZONE.correnti = [];
   e.remove();
   f.remove();
   verificato('nemico: presa, artigli, coppia');
+}
+{
+  // un corpo riusato riparte sempre dalla stessa posa
+  const misura = () => {
+    const p = nuova('weeper');
+    World.grid.fill(-1);
+    p.face = 0;
+    avanza(.5, { jump: true });
+    avanza(4);
+    return ['Humerus.L', 'Forearm.L', 'Carpus.L', 'Head', 'Foot.R'].flatMap(n => { const o = p.rig.ossa.get(n); return [o.position.length(), o.scale.length()]; });
+  };
+  const prima = misura();
+  for (let i = 0; i < 6; i++) misura();
+  ok(misura().every((v, i) => Math.abs(v - prima[i]) < .02), 'le ossa non si spostano ricaricando');
+  verificato('ricaricamenti');
 }
 {
   // il movimento: piedi fermi quando appoggiano, testa che si ferma a ogni passo, lingua che rientra
