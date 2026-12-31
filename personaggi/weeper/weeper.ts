@@ -2,6 +2,7 @@
    Attacchi: artigli, affondo (lingua), richiamo. La picchiata non passa da atk: afferra la preda (preda), che resta appesa
    agli artigli finché non viene lasciata cadere. La lingua serve a nutrirsi: è corta e cura. */
 const LINGUA = 2.8; // portata della lingua dalla testa
+const COLLO = 1.2;  // di quanto gira la testa da un lato prima che debba girare anche il corpo
 
 // Distanza di c dal tratto che parte da `da` lungo d per l unità
 const distanzaDalTratto = (c: V3, da: V3, d: V3, l: number) => c.distanceTo(da.clone().addScaledVector(d, clamp(c.clone().sub(da).dot(d), 0, l)));
@@ -9,7 +10,7 @@ const distanzaDalTratto = (c: V3, da: V3, d: V3, l: number) => c.distanceTo(da.c
 class Weeper extends Player {
   declare rig: CorpoWeeper;
   batte: boolean; bersagliato: V3; volto: number; // volto: direzione mostrata, segue face senza scatti
-  linguata: { e: Enemy | null; d: V3 };
+  linguata: { e: Enemy | null; o: V3 }; mirato: V3; // o: punto mirato rispetto a pos
   picchiata: { d: V3; t: number } | null;
   preda: Enemy | null; presaT: number; zampa: 'L' | 'R' | null;
 
@@ -162,20 +163,21 @@ class Weeper extends Player {
     if (!e) { const { y } = d; d.copy(f).multiplyScalar(Math.max(d.dot(f), .35 * Math.abs(y))).setY(y); } // sempre davanti a sé
     return { e, d, f };
   }
+  // La lingua va dove punta il mirino: ci arriva la testa, e il corpo gira solo di quanto il collo non basta.
   mira() {
-    if (this.preda) this.linguata = { e: this.preda, d: V(0, -1, 0) };
-    else {
-      const { e, d, f } = this.punta(this.testa());
-      this.turn(f);
-      this.aimT = .6; // resta girato finché la lingua non è rientrata
-      this.linguata = { e, d: d.clampLength(0, LINGUA) };
-    }
+    const m = this.preda ? null : this.aim(60), e = this.preda || (m.type === 'enemy' ? m.e : null);
+    this.linguata = { e, o: (m ? m.point.clone() : e.center()).sub(this.pos) };
     this.segui();
   }
   segui() { // il bersaglio si muove con chi colpisce e con chi è colpito
-    const { e, d } = this.linguata, da = this.testa();
-    if (e && !e.dead) { d.copy(e.center()).sub(da); if (e !== this.preda) d.clampLength(0, LINGUA); }
-    this.bersagliato = da.add(d);
+    const L = this.linguata;
+    if (L.e && !L.e.dead) L.o.copy(L.e.center()).sub(this.pos);
+    const giro = angDiff(this.face, Math.atan2(L.o.x, L.o.z)), resto = Math.max(0, Math.abs(giro) - COLLO);
+    this.face += Math.sign(giro) * resto * smooth(.35, .8, Math.hypot(L.o.x, L.o.z)); // sotto di sé basta chinare la testa
+    this.aimT = Math.max(this.aimT, .1); // resta girato finché la lingua non è rientrata
+    this.mirato = this.pos.clone().add(L.o);
+    const da = this.testa(), d = this.mirato.clone().sub(da);
+    this.bersagliato = da.add(L.e && L.e === this.preda ? d : d.clampLength(0, LINGUA));
   }
   lingua() {
     this.segui();
@@ -200,13 +202,13 @@ class Weeper extends Player {
   animate(dt: number, mag: number) {
     const { rig, atk: a, picchiata } = this, k = a ? clamp(a.t / a.dur) : 0, menu = G.state === 'menu';
     this.volto ??= this.face;
-    this.volto += clamp(angDiff(this.volto, this.face) * (1 - Math.exp(-22 * dt)), -14 * dt, 14 * dt);
+    this.volto += clamp(angDiff(this.volto, this.face) * (1 - Math.exp(-22 * dt)), -10 * dt, 10 * dt);
     if (a?.name === 'affondo') this.segui();
     rig.moto.muovi(dt, {
       pos: this.pos, vel: menu ? V() : this.vel, yaw: this.volto, terra: menu || this.ground, picchia: !!picchiata, morto: this.hp <= 0,
       batte: this.batte || this.dashT > 0 ? 1 : this.vel.y > 3 ? .7 : 0,
       sguardo: Cam.target?.center(),
-      affondo: a?.name === 'affondo' && this.bersagliato ? { k, meta: this.bersagliato } : null,
+      affondo: a?.name === 'affondo' && this.bersagliato ? { k, meta: this.bersagliato, verso: this.mirato } : null,
       richiamo: a?.name === 'richiamo' ? k : undefined, colpo: a?.name === 'artigli' ? { k, piede: this.zampa } : null,
       tesi: picchiata?.t < 1.45, stringe: !!this.preda
     });

@@ -18,7 +18,7 @@ interface ComandiWeeper {
   batte?: number;                               // forza del battito: 0 plana, 1 sale
   picchia?: boolean; morto?: boolean;
   sguardo?: V3 | null;                          // punto da guardare; senza, si guarda attorno
-  affondo?: { k: number; meta: V3 } | null;     // k da 0 a 1; la lingua è tutta fuori a .46
+  affondo?: { k: number; meta: V3; verso?: V3 } | null; // k da 0 a 1, la lingua è tutta fuori a .46; meta: dove arriva la punta, verso: punto mirato
   richiamo?: number;                            // avanzamento da 0 a 1
   colpo?: { k: number; piede: 'L' | 'R' | null } | null; // artigliata, k da 0 a 1: a segno verso .4; senza piede, tutti e due
   tesi?: boolean; stringe?: boolean;            // in volo: artigli protesi verso la preda, artigli chiusi su di lei
@@ -394,7 +394,8 @@ class MotoWeeper {
     const { mira: M, occhi: O } = this, meta = s.affondo?.meta || s.sguardo;
     this.attesa -= dt;
     if (meta) {
-      const d = meta.clone().sub(this.rig.punto('Head')), yaw = clamp(angDiff(s.yaw, Math.atan2(d.x, d.z)), -1.25, 1.25), pitch = clamp(-Math.atan2(d.y, Math.hypot(d.x, d.z)), -.8, .9);
+      // per la lingua l'angolo si misura dalla base del collo: la testa si sposta mentre gira
+      const d = (s.affondo?.verso || meta).clone().sub(this.rig.punto(s.affondo ? 'Neck_01' : 'Head')), yaw = clamp(angDiff(s.yaw, Math.atan2(d.x, d.z)), -1.25, 1.25) * (s.affondo ? smooth(.1, .6, Math.hypot(d.x, d.z)) : 1), pitch = clamp(-Math.atan2(d.y, Math.hypot(d.x, d.z)), -.8, .9);
       if (s.affondo || Math.abs(yaw - M.yaw) > .16 || Math.abs(pitch - M.pitch) > .14) { M.yaw = yaw; M.pitch = pitch; }
       if (this.attesa <= 0) { this.attesa = rand(.9, 2.6); M.tilt = s.affondo || v > 3 ? 0 : pick([0, 0, .24, -.24]); }
     } else if (this.attesa <= 0) {
@@ -423,6 +424,9 @@ class MotoWeeper {
     m.z += a * .16 * corsa - .12 * voce;
     m.x += O.yaw * .07;
     if (s.affondo) {
+      const perno = this.p('Neck_01'), piega = campana(0, .3, .8, 1, k); // il collo porta la testa dalla parte del bersaglio
+      m.sub(perno).applyAxisAngle(UP, O.yaw * .75 * piega).add(perno);
+      this.gira('Neck_01', UP, O.yaw * .25 * piega);
       const d = this.versoCorpo(s.affondo.meta).sub(m).normalize();
       m.addScaledVector(d, -.34 * carica + .5 * lancio);
       m.y += .1 * carica;

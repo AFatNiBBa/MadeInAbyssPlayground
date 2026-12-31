@@ -69,25 +69,36 @@ ZONE.correnti = [];
   verificato('artigli, lingua, richiamo, presa');
 }
 {
-  // guardando in basso il corpo non si volta, e la lingua resta davanti anche camminando
-  for (const cammina of [0, 1]) for (const mossa of ['pHeavy', 'pLight']) {
-    const p = nuova('weeper', { ricarica: false });
+  // la lingua va al mirino con la testa; il corpo gira solo di quanto il collo non basta
+  for (const cammina of [0, 1]) for (const gradi of [0, 45, -65, 90, -135, 180]) {
+    const p = nuova('weeper', { ricarica: false }), a = gradi / 57.3, c = cammina ? { my: 1 } : {};
     World.grid.fill(-1);
     p.face = Cam.yaw = 0;
-    Cam.pitch = -1.3;
-    const c = cammina ? { my: 1 } : {};
     avanza(.5, c);
-    premi(mossa, c);
-    let giro = 0, lingua = 0;
-    for (let i = 0; i < 40; i++) {
+    const o = V(Math.sin(a) * 2, 0, Math.cos(a) * 2);
+    p.aim = () => ({ type: 'ground', point: p.pos.clone().add(o) });
+    premi('pHeavy', c);
+    let giro = 0, scatto = 0, volto = p.volto, storta = 9;
+    while (p.atk?.name === 'affondo') {
+      const t = p.atk.t / p.atk.dur;
       avanza(1 / 60, c);
-      giro = Math.max(giro, Math.abs(angDiff(0, p.volto)));
-      if (p.atk?.name === 'affondo') { const d = p.bersagliato.clone().sub(p.testa()); lingua = Math.max(lingua, Math.abs(Math.atan2(d.x, d.z))); }
+      giro = Math.max(giro, Math.abs(p.volto));
+      scatto = Math.max(scatto, Math.abs(p.volto - volto) * 60);
+      volto = p.volto;
+      if (t > .44 && t < .6) { const b = p.rig.punto('Tongue_01'), d = p.pos.clone().add(o).sub(b); storta = Math.min(storta, p.rig.punto('Tongue_05').sub(b).angleTo(d)); }
     }
-    ok(giro < .1 && lingua < .35, `${mossa} verso il basso: corpo ${giro.toFixed(2)}, lingua ${lingua.toFixed(2)}`);
+    const serve = Math.max(0, Math.abs(a) - 1.2);
+    ok(Math.abs(giro - serve) < .12 && scatto < 10.5, `mirino a ${gradi}°: il corpo gira ${giro.toFixed(2)}, serviva ${serve.toFixed(2)}`);
+    ok(storta < .12, `mirino a ${gradi}°: la lingua ci va (${storta.toFixed(2)})`);
   }
-  Cam.pitch = -.1;
-  verificato('mira verso il basso');
+  // un punto ai propri piedi non fa girare il corpo
+  const p = nuova('weeper', { ricarica: false });
+  p.face = 0;
+  p.aim = () => ({ type: 'ground', point: p.pos.clone().add(V(0, 0, -.2)) });
+  premi('pHeavy');
+  avanza(.4);
+  ok(Math.abs(p.face) < .05, 'ai propri piedi china solo la testa');
+  verificato('la testa segue il mirino, il corpo quanto basta');
 }
 {
   const p = nuova('reg');
