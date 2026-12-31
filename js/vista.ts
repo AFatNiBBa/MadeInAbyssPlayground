@@ -102,5 +102,6 @@ const Vista = {
   },
   gira(x, y) { Cam.turn.call(this.orbita || Cam, x, y); },
   aggancia() { this.scollega(false); Cam.toggleLock(); },
+  get direzione() { return (this.orbita || Cam).yaw; }, // dove guarda la telecamera, anche scollegata: orienta la minimappa
   origineMira(p) { return this.orbita ? p.center() : G.camera.position; }
 } as Partial<GestioneVista> as GestioneVista;

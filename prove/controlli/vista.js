@@ -43,6 +43,24 @@ for (const id of Object.keys(CHARS)) for (const mossa of TASTI.filter(t => t !==
 verificato('nessuna deriva');
 Math.random = casuale;
 {
+  // minimappa: in alto ciò che la telecamera ha davanti; la freccia segue il personaggio, qualunque sia la vista
+  const p = nuova('reg'), giri = [], tela = CanvasRenderingContext2D.prototype, { rotate } = tela;
+  tela.rotate = function (a) { giri.push(a); rotate.call(this, a); };
+  const angoli = () => { giri.length = 0; ZONE.mappa(); return [giri[0], giri[0] + giri[1]]; };
+  p.face = .5;
+  Cam.yaw = 1.2;
+  let [mappa, freccia] = angoli();
+  ok(Math.abs(mappa - 1.2) < 1e-6 && Math.abs(freccia - .7) < 1e-6, 'mappa con la vista, freccia col personaggio');
+  Vista.scollega(true);
+  const prima = Vista.direzione;
+  Vista.gira(-1, 0);
+  [mappa, freccia] = angoli();
+  ok(Math.abs(mappa - prima - 1) < 1e-6 && Math.abs(mappa - freccia - .5) < 1e-6, 'anche con la vista scollegata');
+  tela.rotate = rotate;
+  Vista.scollega(false);
+  verificato('minimappa');
+}
+{
   // il braccio di Reg appeso mira dove guarda lui, da qualunque parte stia la telecamera
   const mira = giro => {
     const p = nuova('reg');

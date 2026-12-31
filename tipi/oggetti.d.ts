@@ -294,6 +294,7 @@ interface GestioneVista {
   scollega(on: boolean): void;
   commutaOrbita(): void;
   miraAvanti(): void;
+  readonly direzione: number;
   gira360(dt: number, real: number): void;
   gira(x: number, y: number): void;
   aggancia(): void;
