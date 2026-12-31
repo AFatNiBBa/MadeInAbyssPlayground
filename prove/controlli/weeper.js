@@ -153,8 +153,9 @@ ZONE.correnti = [];
     if (v < 3) ok(Math.min(...testa) < v * .35 && Math.max(...testa) > v * 1.5, 'camminando la testa scatta e si ferma');
   }
   const meta = pos.clone().add(V(0, 1.2, 5)), fermo = V();
-  let vicina = 9;
-  for (let k = 0; k <= 1; k += dt / .6) { m.muovi(dt, { pos, vel: fermo, yaw: 0, terra: true, affondo: { k, meta } }); { const a = r.punto('Tongue_01'); vicina = Math.min(vicina, r.punto('Tongue_05').sub(a).multiplyScalar(1.6).add(a).distanceTo(meta)); } }
+  let vicina = 9, storta = 0;
+  for (let k = 0; k <= 1; k += dt / .6) { m.muovi(dt, { pos, vel: fermo, yaw: 0, terra: true, affondo: { k, meta } }); { const a = r.punto('Tongue_01'); vicina = Math.min(vicina, r.punto('Tongue_05').sub(a).multiplyScalar(1.6).add(a).distanceTo(meta)); if (k > .42 && k < .7) storta = Math.max(storta, r.punto('Tongue_05').sub(a).angleTo(a.clone().sub(r.punto('Head')))); } }
+  ok(storta < .06, 'la lingua esce dritta dal muso (' + storta.toFixed(3) + ')');
   ok(vicina < .3, 'la lingua tocca il bersaglio (' + vicina.toFixed(2) + ')');
   m.muovi(dt, { pos, vel: fermo, yaw: 0, terra: true });
   ok(r.punto('Tongue_05').distanceTo(r.punto('Head')) < 1.2, 'la lingua rientra');

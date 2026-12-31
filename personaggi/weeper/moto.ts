@@ -437,9 +437,14 @@ class MotoWeeper {
     const q = Q().slerp(dritta, s.lanciato || s.morto ? 0 : s.picchia ? .3 : .9);
     q.multiply(Q().setFromEuler(new THREE.Euler(O.pitch - .75 * voce + (voce && .05 * Math.sin(this.tempo * 26)), O.yaw, O.tilt, 'YXZ')));
     this.orienta('Head', q.multiply(Q().slerpQuaternions(this.riposo.testa, this.riposo.testaAria, smooth(0, 1, this.aria))));
+    // per usare la lingua punta il muso: nuca, bocca e bersaglio su una linea sola, così la lingua esce dritta
+    if (s.affondo) {
+      const nuca = this.p('Head');
+      this.punta('Head', this.p('Tongue_01').sub(nuca), this.versoCorpo(s.affondo.meta).sub(nuca), campana(0, .32, .8, 1, k));
+    }
     for (const { s: l, k: lato } of this.piedi) this.gira('Ear.' + l, ASSE_Z, lato * (.25 * voce - .3 * (carica + lancio) + .08 * Math.sin(this.tempo * 2.7 + lato)));
   }
-  // La lingua parte dritta verso il bersaglio e si allunga fino a toccarlo.
+  // La lingua prosegue la linea del muso, già puntato da `collo`, e si allunga fino a toccare il bersaglio.
   lingua({ k, meta }: { k: number; meta: V3 }) {
     const fuori = campana(.35, .46, .6, .86, k);
     if (fuori < .01) return;
