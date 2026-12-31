@@ -69,6 +69,27 @@ ZONE.correnti = [];
   verificato('artigli, lingua, richiamo, presa');
 }
 {
+  // guardando in basso il corpo non si volta, e la lingua resta davanti anche camminando
+  for (const cammina of [0, 1]) for (const mossa of ['pHeavy', 'pLight']) {
+    const p = nuova('weeper', { ricarica: false });
+    World.grid.fill(-1);
+    p.face = Cam.yaw = 0;
+    Cam.pitch = -1.3;
+    const c = cammina ? { my: 1 } : {};
+    avanza(.5, c);
+    premi(mossa, c);
+    let giro = 0, lingua = 0;
+    for (let i = 0; i < 40; i++) {
+      avanza(1 / 60, c);
+      giro = Math.max(giro, Math.abs(angDiff(0, p.volto)));
+      if (p.atk?.name === 'affondo') { const d = p.bersagliato.clone().sub(p.testa()); lingua = Math.max(lingua, Math.abs(Math.atan2(d.x, d.z))); }
+    }
+    ok(giro < .1 && lingua < .35, `${mossa} verso il basso: corpo ${giro.toFixed(2)}, lingua ${lingua.toFixed(2)}`);
+  }
+  Cam.pitch = -.1;
+  verificato('mira verso il basso');
+}
+{
   const p = nuova('reg');
   World.grid.fill(-1);
   p.maxhp = p.hp = 1e5;

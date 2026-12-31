@@ -8,7 +8,8 @@ const distanzaDalTratto = (c: V3, da: V3, d: V3, l: number) => c.distanceTo(da.c
 
 class Weeper extends Player {
   declare rig: CorpoWeeper;
-  batte: boolean; bersagliato: V3;
+  batte: boolean; bersagliato: V3; volto: number; // volto: direzione mostrata, segue face senza scatti
+  linguata: { e: Enemy | null; d: V3 };
   picchiata: { d: V3; t: number } | null;
   preda: Enemy | null; presaT: number; zampa: 'L' | 'R' | null;
 
@@ -56,7 +57,7 @@ class Weeper extends Player {
     const d = this.aimDir(this.center());
     d.y = Math.min(d.y, -.3); // sempre verso il basso
     this.picchiata = { d: d.normalize(), t: 1.6 };
-    this.turn(d);
+    this.turn(this.punta(this.center()).f);
     this.atk = null;
     Snd.play('leap');
   }
@@ -140,25 +141,44 @@ class Weeper extends Player {
   }
   colpisci(zampa: 'L' | 'R' | null) { // due artigliate, poi una con entrambe le zampe
     this.zampa = zampa;
-    this.turn(this.aimDir(this.center()));
+    this.turn(this.punta(this.center()).f);
     this.attack('artigli', zampa ? .36 : .52, [[zampa ? .14 : .2, () => this.graffia(!zampa)]]);
   }
   graffia(forte: boolean) {
-    const d = this.aimDir(this.center()), c = this.center().addScaledVector(d, 1.5);
-    this.turn(d);
+    const { d, f } = this.punta(this.center()), c = this.center().addScaledVector(d.normalize(), 1.5);
+    this.turn(f);
     this.vel.addScaledVector(V(d.x, 0, d.z), this.ground ? (forte ? 9 : 5) : 2);
     if (!this.ground && this.vel.y < 0) this.vel.y = 1.5;
     Snd.play('claw');
     for (const i of forte ? [-1, 0, 1] : [0]) FX.slash(this.center().addScaledVector(d, .5), d, forte ? 2.6 : 2, this.def.color, (this.zampa === 'L' ? 1 : -1) * .7 + i * .4);
     if (this.area(c, forte ? 2.4 : 1.9, forte ? 25 : 13, { dir: d, knock: forte ? 10 : 3, up: forte ? 4 : 0, heavy: forte, bleed: forte ? 2 : 0 })) Snd.play('hit');
   }
+  // Dove colpire partendo da `da`, e da che parte girare il corpo. Senza un nemico il corpo segue la vista: il punto mirato
+  // guardando in basso è accanto ai piedi, e girarsi verso di lui lo farebbe voltare di scatto.
+  punta(da: V3) {
+    const m = this.aim(60), e = m.type === 'enemy' ? m.e : null, d = m.point.clone().sub(da), f = e ? e.center().sub(this.pos).setY(0) : V();
+    if (f.length() < .8) f.copy(Cam.dir).setY(0);
+    f.normalize();
+    if (!e) { const { y } = d; d.copy(f).multiplyScalar(Math.max(d.dot(f), .35 * Math.abs(y))).setY(y); } // sempre davanti a sé
+    return { e, d, f };
+  }
   mira() {
-    const da = this.testa(), punto = this.preda ? this.preda.center() : this.aim(60).point, d = punto.clone().sub(da), l = this.preda ? d.length() : Math.min(LINGUA, d.length());
-    if (!this.preda) this.turn(d);
-    this.bersagliato = this.testa().addScaledVector(d.normalize(), l);
+    if (this.preda) this.linguata = { e: this.preda, d: V(0, -1, 0) };
+    else {
+      const { e, d, f } = this.punta(this.testa());
+      this.turn(f);
+      this.aimT = .6; // resta girato finché la lingua non è rientrata
+      this.linguata = { e, d: d.clampLength(0, LINGUA) };
+    }
+    this.segui();
+  }
+  segui() { // il bersaglio si muove con chi colpisce e con chi è colpito
+    const { e, d } = this.linguata, da = this.testa();
+    if (e && !e.dead) { d.copy(e.center()).sub(da); if (e !== this.preda) d.clampLength(0, LINGUA); }
+    this.bersagliato = da.add(d);
   }
   lingua() {
-    this.mira();
+    this.segui();
     const da = this.testa(), d = this.bersagliato.clone().sub(da).normalize(), muro = World.ray(da, d, LINGUA), l = muro?.block >= 0 ? muro.dist : LINGUA;
     Snd.play('lingua');
     const preda = this.preda || G.enemies.filter(e => !e.dead && distanzaDalTratto(e.bersaglio(da), da, d, l) < e.radius + .35).sort((a, b) => a.center().distanceTo(da) - b.center().distanceTo(da))[0];
@@ -179,8 +199,11 @@ class Weeper extends Player {
   // ---- animazione ----
   animate(dt: number, mag: number) {
     const { rig, atk: a, picchiata } = this, k = a ? clamp(a.t / a.dur) : 0, menu = G.state === 'menu';
+    this.volto ??= this.face;
+    this.volto += clamp(angDiff(this.volto, this.face) * (1 - Math.exp(-22 * dt)), -14 * dt, 14 * dt);
+    if (a?.name === 'affondo') this.segui();
     rig.moto.muovi(dt, {
-      pos: this.pos, vel: menu ? V() : this.vel, yaw: this.face, terra: menu || this.ground, picchia: !!picchiata, morto: this.hp <= 0,
+      pos: this.pos, vel: menu ? V() : this.vel, yaw: this.volto, terra: menu || this.ground, picchia: !!picchiata, morto: this.hp <= 0,
       batte: this.batte || this.dashT > 0 ? 1 : this.vel.y > 3 ? .7 : 0,
       sguardo: Cam.target?.center(),
       affondo: a?.name === 'affondo' && this.bersagliato ? { k, meta: this.bersagliato } : null,
