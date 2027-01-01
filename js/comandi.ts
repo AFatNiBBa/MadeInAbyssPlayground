@@ -45,7 +45,7 @@ const Input = {
       const dz = (v: number) => Math.abs(v) < .16 ? 0 : v; if (dz(p.axes[0]) || dz(p.axes[1])) { I.mx = p.axes[0]; I.my = -p.axes[1]; this.dispositivo(true); } Vista.gira(dz(p.axes[2]) * dt * 3.3 * Cfg.sens, dz(p.axes[3]) * dt * 2.3 * Cfg.sens);
       for (const a in this.pad) { const d = !!p.buttons[this.pad[a]]?.pressed; if (d) H[a] = true; if (d && !this.prev[a]) { this.dispositivo(true); this.agisci(a); } this.prev[a] = d; }
     }
-    for (const a of ['jump', 'dash', 'light', 'heavy', 'e', 'c', 'q', 'v', 'r', 'f']) { (I as any)[a] = H[a]; (I as any)['p' + a[0].toUpperCase() + a.slice(1)] = !!this.edge[a]; } this.edge = {}; return I;
+    for (const a of ['jump', 'dash', 'light', 'heavy', 'e', 'c', 'q', 'v', 'r', 'f']) { (I as any)[a] = H[a]; (I as any)['p' + a[0].toUpperCase() + a.slice(1)] = !!this.edge[a]; } I.lock = H.lock; this.edge = {}; return I;
   }
 } as Partial<Dispositivi> as Dispositivi;
 const Comandi = {

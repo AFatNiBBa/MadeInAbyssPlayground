@@ -1,6 +1,7 @@
 /* Comandi per schermi tattili. Si attivano al primo tocco e si spengono appena si usa mouse o tastiera.
      metà sinistra   levetta che nasce sotto il dito; spinta oltre il bordo corre
      metà destra     trascinando si gira la telecamera, con due dita si regola la distanza
+     mirino          con la vista scollegata si trascina
      pulsanti        le mosse del personaggio (le caselle di #skills), salto, schivata e servizio;
                      tenendone uno premuto e trascinando si continua a mirare */
 const SERVIZIO = [['jump', 'Salta'], ['dash', 'Schiva'], ['ritrai', 'Cavo −'], ['estendi', 'Cavo +'], ['lock', 'Mira'], ['orbita', 'Vista'], ['pausa', 'Pausa']];
@@ -81,7 +82,8 @@ const Tocco = {
       Object.assign(dito, { tipo: 'azione', azione: pulsante.dataset.tocco, pulsante });
       pulsante.classList.add('giu');
       Input.agisci(dito.azione);
-    } else if (x < innerWidth * .45 && !this.trova('levetta')) {
+    } else if (Vista.sulMirino(x, y)) dito.tipo = 'mirino';
+    else if (x < innerWidth * .45 && !this.trova('levetta')) {
       Object.assign(dito, { tipo: 'levetta', x0: x, y0: y });
       this.levetta.style.cssText = `left:${x}px;top:${y}px`;
       this.levetta.classList.add('on');
@@ -94,6 +96,7 @@ const Tocco = {
     if (!dito) return;
     const { clientX: x, clientY: y } = e, altro = dito.tipo === 'vista' && [...this.dita.values()].find(d => d !== dito && d.tipo === 'vista');
     if (dito.tipo === 'levetta') this.pomello(x - dito.x0, y - dito.y0);
+    else if (dito.tipo === 'mirino') Vista.trascina(x, y);
     else if (altro) Vista.ingrandisci(Math.hypot(dito.x - altro.x, dito.y - altro.y) / Math.max(1, Math.hypot(x - altro.x, y - altro.y)));
     else if (G.state === 'play') Vista.gira((x - dito.x) * .0062 * Cfg.sens, (y - dito.y) * .0052 * Cfg.sens);
     dito.x = x;

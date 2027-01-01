@@ -3,12 +3,15 @@
      node personaggi/sorgenti/alleggerisci.mjs <ingresso.glb|modello.js> <uscita modello.js> [scarto]
    scarto = distanza massima dalla superficie originale, in unità del modello (predefinita .003).
 
-   Per lo Splitjaw lo chiama splitjaw.py. */
+   Se c'è uno scheletro, gli attributi _POSA* (posizione del vertice in altre pose) dicono come il corpo si piega:
+   contano nella riduzione e non finiscono nel modello.
+
+   Lo chiamano splitjaw.py e weeper.py. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
-import { KHRMeshQuantization, KHRMaterialsClearcoat, KHRMaterialsSpecular } from '@gltf-transform/extensions';
-import { prune } from '@gltf-transform/functions';
+import { EXTTextureWebP, KHRMeshQuantization, KHRMaterialsClearcoat, KHRMaterialsSpecular } from '@gltf-transform/extensions';
+import { prune, resample } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 
 const [ingresso, uscita, scarto = '.003'] = process.argv.slice(2);
@@ -50,12 +53,15 @@ function normali(pos, indici) {
   }
   return n;
 }
+const PESO_UV = .6;                                 // un'unità di texture è tutta l'immagine
 /* Ogni canale è una quantità che il triangolo semplificato deve interpolare bene quanto la posizione:
    gli spostamenti e le normali di ogni forma e, dove il corpo si piega, la stessa superficie lungo quattro serpentine. */
-function canali(pos, norm, colore, forme, formeNorm, nome) {
+function canali(pos, norm, colore, forme, formeNorm, nome, uv, pose) {
   const pesoN = PIEGHE.test(nome) ? PESO_PIEGHE : PESO_NORMALE;
   const L = [[norm, 3, 3, pesoN], ...forme.map(d => [d, 3, 3, 1]), ...formeNorm.map(d => [d, 3, 3, pesoN])];
   if (colore) L.push([colore, 3, 3, PESO_COLORE]);
+  if (uv) L.push([uv, 2, 2, PESO_UV]);
+  for (const p of pose) L.push([p.map((x, i) => x - pos[i]), 3, 3, 1]);
   if (SNODATE.test(nome)) for (const asse of [0, 1]) for (const fase of [0, PASSO]) {
     const piega = new Float32Array(pos.length / 3 * 2);
     for (let i = 0, j = 0; i < pos.length; i += 3, j += 2) {
@@ -77,7 +83,27 @@ function separa(parte) {
   parte.setIndices(parte.getIndices().clone());
   for (const p of [parte, ...parte.listTargets()]) for (const s of p.listSemantics()) p.setAttribute(s, p.getAttribute(s).clone());
 }
+// la lingua nel gioco si allunga di molte volte e si curva: i suoi anelli restano tutti
+function estensibili(nodo, parte) {
+  const J = parte.getAttribute('JOINTS_0'), W = parte.getAttribute('WEIGHTS_0'), giunti = nodo.getSkin()?.listJoints();
+  if (!J || !giunti?.some(o => /^Tongue/.test(o.getName()))) return null;
+  return Uint8Array.from({ length: J.getCount() }, (_, i) => {
+    const w = W.getElement(i, []);
+    return +J.getElement(i, []).some((g, k) => w[k] > .05 && /^Tongue/.test(giunti[g].getName()));
+  });
+}
 const breve = v => Int8Array.from(v, x => Math.round(clamp(x, -1, 1) * 127));
+
+// pesi delle ossa in ottetti, con somma esatta
+function ottavi(v) {
+  const r = Uint8Array.from(v, x => Math.round(x * 255));
+  for (let i = 0; i < r.length; i += 4) {
+    let max = i;
+    for (let k = i; k < i + 4; k++) if (r[k] > r[max]) max = k;
+    r[max] += 255 - r[i] - r[i + 1] - r[i + 2] - r[i + 3];
+  }
+  return r;
+}
 
 function leggi() {
   if (!ingresso.endsWith('.js')) return [{}, fs.readFileSync(ingresso)];
@@ -86,7 +112,7 @@ function leggi() {
 }
 
 await MeshoptSimplifier.ready;
-const io = new NodeIO().registerExtensions([KHRMeshQuantization, KHRMaterialsClearcoat, KHRMaterialsSpecular]);
+const io = new NodeIO().registerExtensions([EXTTextureWebP, KHRMeshQuantization, KHRMaterialsClearcoat, KHRMaterialsSpecular]);
 const [ossa, glb] = leggi(), doc = await io.readBinary(glb), radice = doc.getRoot();
 doc.createExtension(KHRMeshQuantization).setRequired(true);
 let prima = 0, dopo = 0;
@@ -98,8 +124,10 @@ for (const nodo of radice.listNodes()) for (const parte of nodo.getMesh()?.listP
   const norm = rientra(nodo.getName(), pos, spostamenti) ? normali(pos, indici) : N.getArray();
   const colore = C && Float32Array.from({ length: C.getCount() * 3 }, (_, i) => C.getElement(i / 3 | 0, [])[i % 3]);
   const unite = nodo.getMesh().listPrimitives().length > 1 || /Palato|Faringe/.test(nodo.getName()); // il bordo in comune non deve aprirsi
-  const { dati, larghezza, pesi } = canali(pos, norm, colore, spostamenti, forme.map(f => f.getAttribute('NORMAL').getArray()), nodo.getName());
-  const [scelti] = MeshoptSimplifier.simplifyWithAttributes(indici, pos, 3, dati, larghezza, pesi, null, 0, +scarto, unite ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute']);
+  const altri = parte.listSemantics().filter(s => !/^(POSITION|NORMAL|COLOR_0|TANGENT|_)/.test(s)); // UV, ossa e pesi
+  const uv = parte.getAttribute('TEXCOORD_0')?.getArray(), pose = parte.listSemantics().filter(s => s.startsWith('_POSA')).map(s => parte.getAttribute(s).getArray());
+  const { dati, larghezza, pesi } = canali(pos, norm, colore, spostamenti, forme.map(f => f.getAttribute('NORMAL').getArray()), nodo.getName(), uv, pose);
+  const [scelti] = MeshoptSimplifier.simplifyWithAttributes(indici, pos, 3, dati, larghezza, pesi, estensibili(nodo, parte), 0, +scarto, unite ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute']);
   const [nuovo, quanti] = MeshoptSimplifier.compactMesh(scelti); // vertice vecchio -> nuovo, 2^32-1 se non serve più
   const tieni = (v, k) => {
     const r = new v.constructor(quanti * k);
@@ -110,6 +138,11 @@ for (const nodo of radice.listNodes()) for (const parte of nodo.getMesh()?.listP
   P.setArray(tieni(pos, 3));
   N.setArray(breve(tieni(norm, 3))).setNormalized(true);
   C?.setType('VEC3').setArray(Uint16Array.from(tieni(colore, 3), x => Math.round(clamp(x) * 65535))).setNormalized(true);
+  for (const s of altri) {
+    const a = parte.getAttribute(s), v = tieni(a.getArray(), a.getElementSize());
+    if (s.startsWith('WEIGHTS')) a.setArray(ottavi(v)).setNormalized(true); else a.setArray(v);
+  }
+  for (const s of parte.listSemantics()) if (/^(TANGENT|_)/.test(s)) parte.setAttribute(s, null); // le tangenti le ricava lo shader
   forme.forEach((f, i) => {
     f.getAttribute('POSITION').setArray(tieni(spostamenti[i], 3));
     const n = f.getAttribute('NORMAL');
@@ -127,7 +160,7 @@ for (const nodo of radice.listNodes()) for (const parte of nodo.getMesh()?.listP
   dopo += scelti.length / 3;
   console.log(nodo.getName().padEnd(20), indici.length / 3, '→', scelti.length / 3);
 }
-await doc.transform(prune());
+await doc.transform(resample(), prune()); // via anche i fotogrammi che non cambiano nulla
 const leggero = Buffer.from(await io.writeBinary(doc));
 fs.writeFileSync(uscita, `${TESTA}${nome}=${JSON.stringify([ossa, leggero.toString('base64')])};`);
 console.log(`${prima} → ${dopo} triangoli, ${(glb.length / 1e6).toFixed(1)} → ${(leggero.length / 1e6).toFixed(1)} MB`);

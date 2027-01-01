@@ -4,11 +4,11 @@
   p.face = 0;
   const dir = Cam.dir.clone(), { yaw } = Cam;
   Input.premi(Input.tasti.orbita);
-  const camera = G.camera.position.clone();
+  const camera = G.camera.position.clone(), mirino = Vista.mirino.clone();
   Vista.gira(1.5, .1);
   avanza(.5);
   ok(G.camera.position.distanceTo(camera) > 1, 'la telecamera gira attorno a Reg');
-  ok(Math.abs(Cam.dir.x) < .05 && Cam.dir.z > .9, 'la mira segue il personaggio, non la telecamera');
+  ok(Vista.mirino.equals(mirino) && Cam.dir.angleTo(mirino.sub(p.center())) < .02, 'la mira resta sul punto lasciato, non segue la telecamera');
   ok(Vista.origineMira(p).distanceTo(p.center()) < 1e-6, 'il colpo parte dal personaggio');
   Input.premi(Input.tasti.orbita);
   ok(!Vista.orbita && Cam.yaw !== yaw, 'ricollegando, la mira prende la direzione della telecamera');

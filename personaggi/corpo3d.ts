@@ -52,8 +52,8 @@ class Corpo3D extends Rig {
     const [direzioni, dati] = MODELLI_3D[id];
     delete MODELLI_3D[id];
     const glb = typeof dati === 'string' ? Uint8Array.from(atob(dati), c => c.charCodeAt(0)).buffer : dati; // già binario nella versione in un unico file
-    const { scene } = await new GLTFLoader().parseAsync(glb, '');
-    return { scene, direzioni };
+    const { scene, animations } = await new GLTFLoader().parseAsync(glb, '');
+    return { scene, animations, direzioni };
   }
   static async carica(M: ModelloCaricato) {
     const { clone } = await import('three/addons/utils/SkeletonUtils.js');

@@ -62,6 +62,11 @@ const Snd = {
       charge() { T(120, 900, .8, { type: 'sine', v: .14, a: .3 }); },
       crab() { T(75 * r, 48, .7, { type: 'sawtooth', v: .3, a: .08, rev: 1 }); N(200, 90, .6, { v: .3 }); },
       hiss() { N(5200, 2600, .45, { q: 2, v: .2, a: .06 }); for (let i = 0; i < 6; i++) T(1800 * rand(.8, 1.4), 900, .02, { v: .1, d: i * .05 }); },
+      battito() { N(420 * r, 90, .2, { q: .8, v: .32 }); }, // colpo d'ala
+      lingua() { N(900 * r, 3200, .09, { q: 3, v: .3 }); T(520 * r, 180, .12, { type: 'triangle', v: .2 }); },
+      lamento() { // un richiamo che sembra una voce umana
+        [[430, 640, 0, .32], [660, 520, .3, .3], [540, 330, .62, .75]].forEach(([a, b, d, n]) => { T(a * r, b * r, n, { type: 'triangle', v: .2, a: .07, d, rev: 1 }); T(a * r * 2.01, b * r * 1.98, n, { v: .07, a: .09, d, rev: 1 }); });
+      },
       crystal() { [1800, 2700, 3900].forEach(f => T(f * r, f * .9, .22, { v: .08, rev: 1 })); },
       break() { N(1400, 120, .4, { v: .55, rev: 1 }); T(90 * r, 30, .3, { v: .4 }); },
       die() { N(2200, 100, .6, { v: .5, rev: 1 }); T(400 * r, 40, .6, { type: 'triangle', v: .3, rev: 1 }); },

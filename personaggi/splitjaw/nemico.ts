@@ -47,6 +47,13 @@ class SplitjawSelvatico extends Enemy {
   }
   near(p: V3) { return this.bersaglio(p); }
   sposta(dt: number) { Terreno.striscia(this.catena, dt); }
+  trasportabile() { return false; }
+  libero() { return this.st === 'idle' || this.st === 'hunt'; }
+  attirato(dt: number) {
+    this.vel.y = this.ground ? -1 : Math.max(-5, this.vel.y - 8 * dt);
+    super.attirato(dt);
+    this.catena.guida(dt);
+  }
   impegnato() { return ['reach', 'seek', 'rise'].includes(this.st); }
 
   update(dt: number) {

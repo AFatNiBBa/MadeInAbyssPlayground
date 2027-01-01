@@ -44,6 +44,7 @@ class Reg extends Player {
   get legato() { return !!this.hook?.legato && this.hook.st === 'stuck'; }
   consuma(I: Ingressi) { return I.q; }
   ignora(e: Enemy) { return e === this.lanciando; }
+  trasportabile() { return super.trasportabile() && !this.sparo && !this.sovraccarico && !this.legato; }
   schiva() { if (!this.legato) this.release(); } // la presa resiste a scatti e salti
   muovi(dt: number, dir: V3, mag: number, sp: number, I: Ingressi) {
     switch (this.mode) {
@@ -173,7 +174,7 @@ class Reg extends Player {
     this.mira = damp(this.mira || 0, mira ? 1 : 0, h ? 40 : 12, dt);
     if (this.mira <= .01 || this.held) return;
     this.rig.root.updateMatrixWorld(true);
-    const S = j['a' + T].getWorldPosition(V()), d = (h ? h.pos.clone() : G.camera.position.clone().addScaledVector(Cam.dir, 34)).sub(S);
+    const S = j['a' + T].getWorldPosition(V()), d = (h ? h.pos.clone() : Vista.origineMira(this).clone().addScaledVector(Cam.dir, 34)).sub(S);
     if (d.length() <= .4) return;
     if (!appeso) {
       j.torso.rotation.y = lerp(j.torso.rotation.y, T === 'R' ? .15 : -.15, this.mira);

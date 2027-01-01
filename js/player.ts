@@ -10,6 +10,7 @@ class Player {
   m: Potenza; cd: Dizionario<number>; atk: Attacco | null; beamA: MagliaShader; beamB: MagliaShader; ground: boolean; wW: boolean; gallop: boolean;
   beaming: boolean; edge: boolean; leaping: boolean; pf: boolean;
   posaSalvata: Giuntura[] | null; hitN: V3 | null;
+  preso: Enemy | null; // creatura che lo tiene sollevato negli artigli
   static crea(id: string) { return new CHARS[id].classe(id); }
 
   constructor(id: string) {
@@ -52,6 +53,7 @@ class Player {
   assetto(dt: number, up: V3, f: V3, p: V3) { }                   // corregge orientamento e appoggio del corpo
   sposta(dt: number) { World.move(this, dt); }                   // spostamento con le collisioni
   sollevabile() { return this.hp > 0 && ['norm', 'swing'].includes(this.mode); } // se le correnti ascensionali lo portano in alto
+  trasportabile() { return this.hp > 0 && this.mode === 'norm'; } // se una creatura alata può afferrarlo e sollevarlo
   disponibile(mossa: string) { return true; }                   // false spegne la casella della mossa
 
   dispose() {
@@ -200,7 +202,8 @@ class Player {
     this.beaming = false;
 
     if (I.pDash && this.ready('dash', .75)) this.scatta(mag > .1 ? dir.clone() : this.fwd());
-    if (this.dashT > 0) this.scatto(dt);
+    if (this.trattenuto()) this.segueRapitore(dt);
+    else if (this.dashT > 0) this.scatto(dt);
     else if (!this.muovi(dt, dir, mag, sp, I)) this.cammina(dt, dir, mag, sp, I);
 
     const terra = this.ground, fall = this.vel.y, salta = I.pJump || this.airT >= 1;
@@ -223,6 +226,22 @@ class Player {
     this.mosse(dt, I, dir);
     this.animate(dt, mag);
     this.completa(dt);
+  }
+  // ---- sollevato da una creatura: ci si libera con uno scatto, un appiglio o colpendola ----
+  afferrato(e: Enemy) {
+    this.release();
+    this.preso = e;
+    this.ground = false;
+    this.airT = 1;
+  }
+  trattenuto() {
+    const e = this.preso;
+    if (e && (e.dead || e.stT > 0 || e.vincolo || e.thrown > 0 || this.dashT > 0 || !this.trasportabile())) this.preso = null;
+    return !!this.preso;
+  }
+  segueRapitore(dt: number) {
+    const { pos } = this.preso;
+    this.vel.set(pos.x, pos.y - this.h + .35, pos.z).sub(this.pos).divideScalar(Math.max(dt, .001)).clampLength(0, 40);
   }
   scatta(d: V3) {
     this.schiva();

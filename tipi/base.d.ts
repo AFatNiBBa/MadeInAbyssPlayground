@@ -21,7 +21,7 @@ interface PosaInCorso { P: Posa; hy: number; ritmo: number; corsa: number; s: nu
 
 // ---- comandi letti a ogni fotogramma: tenuti (e) e appena premuti (pE) ----
 type Tasto = 'jump' | 'dash' | 'light' | 'heavy' | 'e' | 'c' | 'q' | 'v' | 'r' | 'f';
-type Ingressi = { mx: number; my: number; lancioAuto?: boolean } & { [K in Tasto | `p${Capitalize<Tasto>}`]?: boolean };
+type Ingressi = { mx: number; my: number; lancioAuto?: boolean; lock?: boolean } & { [K in Tasto | `p${Capitalize<Tasto>}`]?: boolean };
 
 // ---- combattimento ----
 interface CorpoMobile {
