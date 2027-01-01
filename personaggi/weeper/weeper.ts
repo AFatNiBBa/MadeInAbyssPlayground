@@ -137,7 +137,7 @@ class Weeper extends Player {
     if (I.pE && this.ready('e', 10, 20)) this.attack('richiamo', 1.1, [[.2, () => this.richiama()]]);
     else if (nutriti && this.ready('heavy', 1.2)) {
       this.mira();
-      this.attack('affondo', .6, [[.27, () => this.lingua()]]);
+      this.attack('affondo', 1.15, [[.27, () => this.lingua()]]);
     }
   }
   colpisci(zampa: 'L' | 'R' | null) { // due artigliate, poi una con entrambe le zampe
@@ -205,7 +205,8 @@ class Weeper extends Player {
       pos: this.pos, vel: menu ? V() : this.vel, yaw: this.volto, terra: menu || this.ground, picchia: !!picchiata, morto: this.hp <= 0,
       batte: this.batte || this.dashT > 0 ? 1 : this.vel.y > 3 ? .7 : 0,
       sguardo: Cam.target?.center(),
-      affondo: a?.name === 'affondo' && this.bersagliato ? { k, meta: this.bersagliato, verso: this.mirato } : null,
+      affondo: a?.name === 'affondo' && this.bersagliato ? { k: a.t < .36 ? a.t / .6 : lerp(.6, 1, clamp((a.t - .36) / (a.dur - .36))), // l'uscita è rapida, il rientro si deve vedere
+        meta: this.bersagliato, verso: this.mirato } : null,
       richiamo: a?.name === 'richiamo' ? k : undefined, colpo: a?.name === 'artigli' ? { k, piede: this.zampa } : null,
       tesi: picchiata?.t < 1.45, stringe: !!this.preda
     });

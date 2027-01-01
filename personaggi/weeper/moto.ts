@@ -1,5 +1,5 @@
 /* Movimento del Corpse Weeper, calcolato fotogramma per fotogramma come quello di un uccello vero.
-   Dal modello servono solo tre pose: Idle (ali chiuse), Glide (ali distese) e la lingua di Strike; il resto è qui.
+   Dal modello servono solo due pose: Idle (ali chiuse) e Glide (ali distese); il resto è qui.
 
    Da dove vengono le regole:
    - passo: un piede appoggiato resta fermo nel mondo; stacca prima il tallone e per ultime le dita, che poi pendono raccolte.
@@ -18,7 +18,7 @@ interface ComandiWeeper {
   batte?: number;                               // forza del battito: 0 plana, 1 sale
   picchia?: boolean; morto?: boolean;
   sguardo?: V3 | null;                          // punto da guardare; senza, si guarda attorno
-  affondo?: { k: number; meta: V3; verso?: V3 } | null; // k da 0 a 1, la lingua è tutta fuori a .46; meta: dove arriva la punta, verso: punto mirato
+  affondo?: { k: number; meta: V3; verso?: V3 } | null; // k da 0 a 1, le lingue sono tutte fuori a .46 e rientrano da .6; meta: dove arriva la punta, verso: punto mirato
   richiamo?: number;                            // avanzamento da 0 a 1
   colpo?: { k: number; piede: 'L' | 'R' | null } | null; // artigliata, k da 0 a 1: a segno verso .4; senza piede, tutti e due
   tesi?: boolean; stringe?: boolean;            // in volo: artigli protesi verso la preda, artigli chiusi su di lei
@@ -29,6 +29,8 @@ interface PolsoWeeper { s: 'L' | 'R'; k: 1 | -1; fase: number; q: number; durata
 interface PosaOsso { osso: THREE.Bone; chiusa: THREE.Quaternion; aperta: THREE.Quaternion; pc: V3; pa: V3; gruppo: 'corpo' | 'braccio' | 'avambraccio' | 'mano'; k: number }
 
 const ASSE_X = V(1, 0, 0), ASSE_Z = V(0, 0, 1);
+const OSSA_LINGUA = [1, 2, 3, 4, 5, 6, 7, 8], LINGUE = [ // quanto scarta di lato ognuna, con che ritardo, e la fase del suo dondolio
+  { s: 'C', lato: .01, ritardo: .025, fase: 0 }, { s: 'L', lato: .1, ritardo: 0, fase: 2.1 }, { s: 'R', lato: -.09, ritardo: .05, fase: 4 }];
 const campana = (a: number, b: number, c: number, d: number, x: number) => smooth(a, b, x) * (1 - smooth(c, d, x)); // sale fra a e b, scende fra c e d
 
 class MotoWeeper {
@@ -439,23 +441,47 @@ class MotoWeeper {
     // la testa resta in piano qualunque cosa faccia il corpo
     const Q = () => new THREE.Quaternion(), dritta = Q().setFromEuler(new THREE.Euler(this.beccheggio, 0, this.rollio, 'YXZ')).invert();
     const q = Q().slerp(dritta, s.lanciato || s.morto ? 0 : s.picchia ? .3 : .9);
-    q.multiply(Q().setFromEuler(new THREE.Euler(O.pitch - .75 * voce + (voce && .05 * Math.sin(this.tempo * 26)), O.yaw, O.tilt, 'YXZ')));
+    q.multiply(Q().setFromEuler(new THREE.Euler(O.pitch - .34 * campana(.82, .91, .93, 1, k) - .75 * voce + (voce && .05 * Math.sin(this.tempo * 26)), O.yaw, O.tilt, 'YXZ')));
     this.orienta('Head', q.multiply(Q().slerpQuaternions(this.riposo.testa, this.riposo.testaAria, smooth(0, 1, this.aria))));
     // per usare la lingua punta il muso: nuca, bocca e bersaglio su una linea sola, così la lingua esce dritta
     if (s.affondo) {
       const nuca = this.p('Head');
-      this.punta('Head', this.p('Tongue_01').sub(nuca), this.versoCorpo(s.affondo.meta).sub(nuca), campana(0, .32, .8, 1, k));
+      this.punta('Head', this.p('Tongue_C_1').sub(nuca), this.versoCorpo(s.affondo.meta).sub(nuca), campana(0, .32, .8, 1, k));
     }
     for (const { s: l, k: lato } of this.piedi) this.gira('Ear.' + l, ASSE_Z, lato * (.25 * voce - .3 * (carica + lancio) + .08 * Math.sin(this.tempo * 2.7 + lato)));
   }
-  // La lingua prosegue la linea del muso, già puntato da `collo`, e si allunga fino a toccare il bersaglio.
+  /* Le lingue sono tre. Escono insieme, dritte sulla linea del muso già puntato da `collo`, fino al bersaglio (k .35-.46);
+     da .6 la bocca le risucchia come spaghetti: perdono tensione e pendono, oscillano verso il collo accorciandosi sempre più in fretta
+     con la coda in ritardo, l'ultimo pezzo scatta in fuori e sparisce; poi la testa si rialza (`collo`). */
   lingua({ k, meta }: { k: number; meta: V3 }) {
-    const fuori = campana(.35, .46, .6, .86, k);
-    if (fuori < .01) return;
-    CorpoWeeper.lingua(this.rig, fuori);
-    const o = this.osso('Tongue_01'), da = this.p('Tongue_01'), v = this.versoCorpo(meta).sub(da);
-    this.punta('Tongue_01', this.p('Tongue_05').sub(da), v);
-    // la punta sporge oltre l'ultima giuntura: 1,6 volte la distanza fra la prima e l'ultima
-    o.scale.y *= lerp(1, clamp(v.length() / Math.max(.05, this.p('Tongue_05').sub(da).length() * 1.6), .3, 14), fuori);
+    if (k < .35) return;
+    const da = this.p('Tongue_C_1'), v = this.versoCorpo(meta).sub(da), dir = v.clone().normalize(), testa = this.osso('Head');
+    const destra = V(1, 0, 0).applyQuaternion(this.q('Head')), giu = V(0, -1, 0), cade = Math.acos(clamp(dir.dot(giu), -1, 1));
+    const perno = V().crossVectors(dir, giu).addScaledVector(destra, .15); perno.addScaledVector(dir, -perno.dot(dir)).normalize(); // attorno a cui ricadono
+    const n = OSSA_LINGUA.length, tratto = this.p('Tongue_C_2').distanceTo(da), corta = tratto * n, tesa = v.length() * .95;
+    const r = clamp((k - .6) / .4), suolo = this.aria > .5 ? -99 : Math.min(.05, da.y + v.y);
+    LINGUE.forEach(({ s, lato, ritardo, fase }) => {
+      const nomi = OSSA_LINGUA.map(i => `Tongue_${s}_${i}`), base = this.p(nomi[0]), q = this.q(nomi[0]), prima = UP.clone().applyQuaternion(q), riposo = prima.clone();
+      const t = Math.max(0, r - ritardo), lungo = k < .6 ? lerp(corta, tesa, smooth(.35, .46, k)) : Math.max(corta, tesa * (1 - Math.pow(Math.min(1, t / .78), 1.7)));
+      const grosso = lerp(1, Math.min(1.5, 1.1 * Math.sqrt(tesa / lungo)), smooth(0, .3, lungo - corta)), fine = smooth(.84, .94, r), libera = smooth(0, .3, t);
+      const C = [base], passi = 4, passo = lungo / n / passi, x = base.clone(), d = V(), fianco = V();
+      for (let i = 1; i <= n * passi; i++) {
+        const u = (i - .5) / n / passi, segue = t - .2 * u; // la coda fa le stesse cose un po' dopo
+        const pende = (cade + .42) * smooth(0, .58, segue) + .1 * u * libera * Math.sin(TAU * 1.9 * segue + fase), scatto = 2.1 * u * smooth(.56, .74, t);
+        const apre = lato * (libera * (.5 + u) + 3 * u * smooth(.5, .72, t)) + .07 * u * libera * Math.sin(TAU * 1.5 * segue + fase * 1.7);
+        d.copy(dir).applyAxisAngle(perno, pende - scatto); fianco.copy(perno).multiplyScalar(Math.sin(apre));
+        x.addScaledVector(d, passo * Math.cos(apre)).addScaledVector(fianco, passo);
+        if (x.y < suolo) x.y = suolo;
+        if (i % passi === 0) C.push(x.clone().lerp(base.clone().addScaledVector(riposo, tratto * i / passi), fine));
+      }
+      nomi.forEach((nome, i) => { // ogni osso parte dall'orientamento del precedente: così la lingua si ripiega senza avvitarsi
+        const o = this.osso(nome), d = C[i + 1].clone().sub(C[i]), lunga = d.length();
+        d.normalize();
+        q.premultiply(new THREE.Quaternion().setFromUnitVectors(prima, d)); prima.copy(d);
+        this.orienta(nome, q);
+        o.position.copy(testa.worldToLocal(this.rig.root.localToWorld(C[i].clone())));
+        o.scale.set(grosso, lunga / tratto, grosso);
+      });
+    });
   }
 }

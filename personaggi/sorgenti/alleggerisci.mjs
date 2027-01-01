@@ -83,6 +83,15 @@ function separa(parte) {
   parte.setIndices(parte.getIndices().clone());
   for (const p of [parte, ...parte.listTargets()]) for (const s of p.listSemantics()) p.setAttribute(s, p.getAttribute(s).clone());
 }
+// la lingua nel gioco si allunga di molte volte e si curva: i suoi anelli restano tutti
+function estensibili(nodo, parte) {
+  const J = parte.getAttribute('JOINTS_0'), W = parte.getAttribute('WEIGHTS_0'), giunti = nodo.getSkin()?.listJoints();
+  if (!J || !giunti?.some(o => /^Tongue/.test(o.getName()))) return null;
+  return Uint8Array.from({ length: J.getCount() }, (_, i) => {
+    const w = W.getElement(i, []);
+    return +J.getElement(i, []).some((g, k) => w[k] > .05 && /^Tongue/.test(giunti[g].getName()));
+  });
+}
 const breve = v => Int8Array.from(v, x => Math.round(clamp(x, -1, 1) * 127));
 
 // pesi delle ossa in ottetti, con somma esatta
@@ -118,7 +127,7 @@ for (const nodo of radice.listNodes()) for (const parte of nodo.getMesh()?.listP
   const altri = parte.listSemantics().filter(s => !/^(POSITION|NORMAL|COLOR_0|TANGENT|_)/.test(s)); // UV, ossa e pesi
   const uv = parte.getAttribute('TEXCOORD_0')?.getArray(), pose = parte.listSemantics().filter(s => s.startsWith('_POSA')).map(s => parte.getAttribute(s).getArray());
   const { dati, larghezza, pesi } = canali(pos, norm, colore, spostamenti, forme.map(f => f.getAttribute('NORMAL').getArray()), nodo.getName(), uv, pose);
-  const [scelti] = MeshoptSimplifier.simplifyWithAttributes(indici, pos, 3, dati, larghezza, pesi, null, 0, +scarto, unite ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute']);
+  const [scelti] = MeshoptSimplifier.simplifyWithAttributes(indici, pos, 3, dati, larghezza, pesi, estensibili(nodo, parte), 0, +scarto, unite ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute']);
   const [nuovo, quanti] = MeshoptSimplifier.compactMesh(scelti); // vertice vecchio -> nuovo, 2^32-1 se non serve più
   const tieni = (v, k) => {
     const r = new v.constructor(quanti * k);

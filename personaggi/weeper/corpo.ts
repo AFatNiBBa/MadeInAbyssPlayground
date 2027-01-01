@@ -1,5 +1,5 @@
 // Modello del Corpse Weeper: ossa, materiali e le pose di partenza prese dal GLB. Il movimento è tutto in moto.ts.
-interface PoseWeeper { chiusa: Map<string, PosaClip>; aperta: Map<string, PosaClip>; lingua: Map<string, PosaClip> }
+interface PoseWeeper { chiusa: Map<string, PosaClip>; aperta: Map<string, PosaClip> }
 interface PosaClip { position?: V3; quaternion?: THREE.Quaternion; scale?: V3 }
 
 class CorpoWeeper extends Rig {
@@ -22,7 +22,7 @@ class CorpoWeeper extends Rig {
       m.castShadow = true;
     });
     const clip = (n: string) => animations.find(c => c.name === n);
-    this.pose = { chiusa: this.istante(clip('Idle'), 0), aperta: this.istante(clip('Glide'), 0), lingua: this.istante(clip('Strike'), .5) };
+    this.pose = { chiusa: this.istante(clip('Idle'), 0), aperta: this.istante(clip('Glide'), 0) };
     this.copia = () => clone(scene) as THREE.Group;
   }
   static istante(c: THREE.AnimationClip, k: number) { // valori di ogni osso a un istante dell'animazione, k da 0 a 1
@@ -40,7 +40,7 @@ class CorpoWeeper extends Rig {
     const { chiusa, aperta } = this.pose, L: PosaOsso[] = [];
     r.model.traverse(o => {
       const osso = o as THREE.Bone, c = chiusa.get(o.name), a = aperta.get(o.name);
-      if (!osso.isBone || !(c || a || o.name.startsWith('Scapula'))) return;
+      if (!osso.isBone || !(c || a || /^(Scapula|Tongue)/.test(o.name))) return;
       const ala = /^(Scapula|Humerus|Forearm|Carpus|CarpalFold|Primary|Secondary)/.exec(o.name)?.[1];
       L.push({
         osso, chiusa: (c?.quaternion || o.quaternion).clone(), aperta: (a?.quaternion || o.quaternion).clone(), pc: (c?.position || o.position).clone(), pa: (a?.position || o.position).clone(),
@@ -48,15 +48,6 @@ class CorpoWeeper extends Rig {
       });
     });
     return L;
-  }
-  static lingua(r: CorpoWeeper, k: number) {
-    for (const [n, { quaternion: q, position: p, scale: s }] of this.pose.lingua) {
-      if (!n.startsWith('Tongue')) continue;
-      const o = r.model.getObjectByName(n);
-      if (q) o.quaternion.slerp(q, k);
-      if (p) o.position.lerp(p, k);
-      if (s) o.scale.lerp(s, k);
-    }
   }
   static prendi() {
     const r = this.riserva.pop() || new CorpoWeeper();

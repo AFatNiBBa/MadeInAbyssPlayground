@@ -80,12 +80,12 @@ ZONE.correnti = [];
     premi('pHeavy', c);
     let giro = 0, scatto = 0, volto = p.volto, storta = 9;
     while (p.atk?.name === 'affondo') {
-      const t = p.atk.t / p.atk.dur;
+      const t = p.atk.t;
       avanza(1 / 60, c);
       giro = Math.max(giro, Math.abs(p.volto));
       scatto = Math.max(scatto, Math.abs(p.volto - volto) * 60);
       volto = p.volto;
-      if (t > .44 && t < .6) { const b = p.rig.punto('Tongue_01'), d = p.pos.clone().add(o).sub(b); storta = Math.min(storta, p.rig.punto('Tongue_05').sub(b).angleTo(d)); }
+      if (t > .27 && t < .35) { const b = p.rig.punto('Tongue_C_1'), d = p.pos.clone().add(o).sub(b); storta = Math.min(storta, p.rig.punto('Tongue_C_8').sub(b).angleTo(d)); }
     }
     const serve = Math.max(0, Math.abs(a) - 1.2);
     ok(Math.abs(giro - serve) < .12 && scatto < 10.5, `mirino a ${gradi}°: il corpo gira ${giro.toFixed(2)}, serviva ${serve.toFixed(2)}`);
@@ -210,11 +210,11 @@ ZONE.correnti = [];
   }
   const meta = pos.clone().add(V(0, 1.2, 5)), fermo = V();
   let vicina = 9, storta = 0;
-  for (let k = 0; k <= 1; k += dt / .6) { m.muovi(dt, { pos, vel: fermo, yaw: 0, terra: true, affondo: { k, meta } }); { const a = r.punto('Tongue_01'); vicina = Math.min(vicina, r.punto('Tongue_05').sub(a).multiplyScalar(1.6).add(a).distanceTo(meta)); if (k > .42 && k < .7) storta = Math.max(storta, r.punto('Tongue_05').sub(a).angleTo(a.clone().sub(r.punto('Head')))); } }
+  for (let k = 0; k <= 1; k += dt / .6) { m.muovi(dt, { pos, vel: fermo, yaw: 0, terra: true, affondo: { k, meta } }); { const a = r.punto('Tongue_C_1'); vicina = Math.min(vicina, r.punto('Tongue_C_8').sub(a).multiplyScalar(8 / 7).add(a).distanceTo(meta)); if (k > .42 && k < .6) storta = Math.max(storta, r.punto('Tongue_C_8').sub(a).angleTo(a.clone().sub(r.punto('Head')))); } }
   ok(storta < .06, 'la lingua esce dritta dal muso (' + storta.toFixed(3) + ')');
   ok(vicina < .3, 'la lingua tocca il bersaglio (' + vicina.toFixed(2) + ')');
   m.muovi(dt, { pos, vel: fermo, yaw: 0, terra: true });
-  ok(r.punto('Tongue_05').distanceTo(r.punto('Head')) < 1.2, 'la lingua rientra');
+  for (const s of 'CLR') ok(r.punto(`Tongue_${s}_8`).distanceTo(r.punto('Head')) < 1.2, 'la lingua rientra: ' + s);
   const t0 = performance.now();
   for (let i = 0; i < 300; i++) m.muovi(dt, { pos, vel: fermo, yaw: 0, terra: false, batte: 1 });
   console.log('movimento: ' + ((performance.now() - t0) / 300).toFixed(2) + ' ms a fotogramma');
